@@ -23,6 +23,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
 
 import Muse.Ui
 import Muse.UiComponents
@@ -568,22 +571,151 @@ DockPage {
         }
     ]
 
-    central: NotationView {
-        id: notationView
-        name: "MainNotationView"
+    central: Item {
+        id: workspace
 
-        isNavigatorVisible: root.pageModel.isNavigatorVisible
-        isBraillePanelVisible: root.pageModel.isBraillePanelVisible
-        isMainView: true
-
-        Component.onCompleted: {
-            root.notationView = notationView.paintView
-
-            root.setDefaultNavigationControl(notationView.defaultNavigationControl)
+        FermataViewModel {
+            id: fermata
+            Component.onCompleted: init()
         }
 
-        Component.onDestruction: {
-            root.setDefaultNavigationControl(null)
+        function value(name) {
+            const revision = fermata.revision
+            return fermata.setting(name)
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            ToolBar {
+                visible: fermata.enabled
+                Layout.fillWidth: true
+                implicitHeight: 32
+
+                RowLayout {
+                    anchors.fill: parent
+                    Label { text: qsTr("Fermata View"); leftPadding: 8 }
+                    ToolButton {
+                        text: qsTr("Panels and settings")
+                        onClicked: workspaceMenu.open()
+                        Controls.Menu {
+                            id: workspaceMenu
+                            Controls.MenuItem {
+                                text: qsTr("Instrument")
+                                checkable: true
+                                checked: workspace.value("instrument")
+                                onClicked: fermata.setSetting("instrument", checked)
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Waveform")
+                                checkable: true
+                                checked: workspace.value("waveform")
+                                onClicked: fermata.setSetting("waveform", checked)
+                            }
+                            Controls.MenuItem {
+                                text: qsTr("Frequency Spectrum")
+                                checkable: true
+                                checked: workspace.value("spectrum")
+                                onClicked: fermata.setSetting("spectrum", checked)
+                            }
+                            Controls.MenuSeparator {}
+                            Controls.MenuItem {
+                                text: qsTr("Reset layout")
+                                onClicked: fermata.resetLayout()
+                            }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+            }
+
+            SplitView {
+                id: columns
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                orientation: Qt.Horizontal
+                handle: Rectangle { implicitWidth: 4; color: "#39434A" }
+                onResizingChanged: if (!resizing && fermata.enabled && rightColumn.visible) {
+                    fermata.saveLayout(leftColumn.width / Math.max(1, width), leftColumn.ratio(), rightColumn.ratio())
+                }
+
+                SplitView {
+                    id: leftColumn
+                    orientation: Qt.Vertical
+                    SplitView.fillWidth: true
+                    SplitView.fillHeight: true
+                    SplitView.minimumWidth: 180
+                    SplitView.preferredWidth: columns.width * fermata.horizontal
+                    handle: Rectangle { implicitHeight: 4; color: "#39434A" }
+                    function ratio() { return notationView.height / Math.max(1, height) }
+                    onResizingChanged: if (!resizing && fermata.enabled && instrument.visible) {
+                        fermata.saveLayout(fermata.horizontal, ratio(), fermata.rightVertical)
+                    }
+
+                    NotationView {
+                        id: notationView
+                        name: "MainNotationView"
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
+                        SplitView.minimumHeight: 100
+                        SplitView.preferredHeight: leftColumn.height * fermata.leftVertical
+                        isNavigatorVisible: root.pageModel.isNavigatorVisible
+                        isBraillePanelVisible: root.pageModel.isBraillePanelVisible
+                        isMainView: true
+
+                        Component.onCompleted: {
+                            root.notationView = notationView.paintView
+                            root.setDefaultNavigationControl(notationView.defaultNavigationControl)
+                        }
+                        Component.onDestruction: root.setDefaultNavigationControl(null)
+                    }
+
+                    FermataPanel {
+                        id: instrument
+                        visible: fermata.enabled && workspace.value("instrument")
+                        model: fermata
+                        kind: 0
+                        SplitView.fillWidth: true
+                        SplitView.minimumHeight: 90
+                        SplitView.preferredHeight: leftColumn.height * (1 - fermata.leftVertical)
+                    }
+                }
+
+                SplitView {
+                    id: rightColumn
+                    orientation: Qt.Vertical
+                    visible: fermata.enabled && (workspace.value("waveform") || workspace.value("spectrum"))
+                    SplitView.fillHeight: true
+                    SplitView.minimumWidth: 130
+                    SplitView.preferredWidth: columns.width * (1 - fermata.horizontal)
+                    handle: Rectangle { implicitHeight: 4; color: "#39434A" }
+                    function ratio() { return wave.height / Math.max(1, height) }
+                    onResizingChanged: if (!resizing && wave.visible && spectrum.visible) {
+                        fermata.saveLayout(fermata.horizontal, fermata.leftVertical, ratio())
+                    }
+
+                    FermataPanel {
+                        id: wave
+                        visible: workspace.value("waveform")
+                        model: fermata
+                        kind: 1
+                        SplitView.fillWidth: true
+                        SplitView.minimumHeight: 85
+                        SplitView.preferredHeight: rightColumn.height * fermata.rightVertical
+                    }
+                    FermataPanel {
+                        id: spectrum
+                        visible: workspace.value("spectrum")
+                        model: fermata
+                        kind: 2
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
+                        SplitView.minimumHeight: 100
+                        SplitView.preferredHeight: rightColumn.height * (1 - fermata.rightVertical)
+                    }
+                }
+            }
         }
     }
 

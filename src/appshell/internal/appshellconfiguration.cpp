@@ -25,6 +25,7 @@
 #include <QJsonDocument>
 
 #include "settings.h"
+#include "../fermataviewsettings.h"
 
 #include "multiwindows/resourcelockguard.h"
 
@@ -69,6 +70,26 @@ static const std::string SESSION_RESOURCE_NAME("SESSION");
 
 void AppShellConfiguration::init()
 {
+    settings()->setDefaultValue(fermata::key("enabled"), Val(true));
+    settings()->setDefaultValue(fermata::key("horizontal"), Val(0.7));
+    settings()->setDefaultValue(fermata::key("leftVertical"), Val(0.55));
+    settings()->setDefaultValue(fermata::key("rightVertical"), Val(0.5));
+    settings()->setDefaultValue(fermata::key("instrument"), Val(true));
+    settings()->setDefaultValue(fermata::key("waveform"), Val(true));
+    settings()->setDefaultValue(fermata::key("spectrum"), Val(true));
+    settings()->setDefaultValue(fermata::key("lookAhead"), Val(3.0));
+    settings()->setDefaultValue(fermata::key("labels"), Val(true));
+    settings()->setDefaultValue(fermata::key("waveMs"), Val(30));
+    settings()->setDefaultValue(fermata::key("fftSize"), Val(8192));
+    settings()->setDefaultValue(fermata::key("frequencyRange"), Val(2500));
+    settings()->setDefaultValue(fermata::key("logFrequency"), Val(false));
+    settings()->setDefaultValue(fermata::key("linearAmplitude"), Val(false));
+    settings()->setDefaultValue(fermata::key("fundamental"), Val(true));
+    settings()->setDefaultValue(fermata::key("harmonics"), Val(false));
+    settings()->setDefaultValue(fermata::key("peakHold"), Val(false));
+    settings()->setDefaultValue(fermata::key("triggered"), Val(true));
+    settings()->setDefaultValue(fermata::key("channel"), Val(0));
+    settings()->setDefaultValue(fermata::key("gain"), Val(1.0));
     settings()->setDefaultValue(HAS_COMPLETED_FIRST_LAUNCH_SETUP, Val(false));
 
     settings()->setDefaultValue(WELCOME_DIALOG_SHOW_ON_STARTUP_KEY, Val(true));

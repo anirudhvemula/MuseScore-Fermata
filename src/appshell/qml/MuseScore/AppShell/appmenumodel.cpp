@@ -277,6 +277,7 @@ MenuItem* AppMenuModel::makeViewMenu()
 #ifndef Q_OS_MAC
         makeMenuItem(FullScreenCommand::id),
 #endif
+        makeMenuItem(ToggleFermataViewCommand::id),
         makeMenuItem(TogglePalettesDockCommand::id),
         makeMenuItem(ToggleMasterPaletteCommand::id),
         makeMenuItem(ToggleInstrumentsDockCommand::id),

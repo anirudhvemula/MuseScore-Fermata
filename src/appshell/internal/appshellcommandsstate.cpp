@@ -46,6 +46,7 @@ static const std::vector<Command> PROJECT_PAGE_COMMANDS = {
     ToggleSelectionFilterDockCommand::id,
     ToggleUndoHistoryDockCommand::id,
     ToggleNavigatorDockCommand::id,
+    ToggleFermataViewCommand::id,
     ToggleBrailleDockCommand::id,
     ToggleTimelineDockCommand::id,
     ToggleMixerDockCommand::id,
@@ -78,6 +79,9 @@ std::string AppshellCommandsState::moduleName() const
 
 void AppshellCommandsState::init()
 {
+    muse::settings()->valueChanged(fermata::key("enabled")).onReceive(this, [this](const Val&) {
+        updateCommandStates({ ToggleFermataViewCommand::id });
+    });
     m_moduleRegister = commandsRegister()->moduleRegister(moduleName());
     IF_ASSERT_FAILED(m_moduleRegister) {
         return;
@@ -158,6 +162,9 @@ CommandState AppshellCommandsState::commandState(const Command& command) const
 
     if (command == ToggleNavigatorDockCommand::id) {
         return CommandState(true, appShellState()->isNotationNavigatorVisible());
+    }
+    if (command == ToggleFermataViewCommand::id) {
+        return CommandState(true, fermata::enabled());
     }
 
     if (command == ToggleBrailleDockCommand::id) {

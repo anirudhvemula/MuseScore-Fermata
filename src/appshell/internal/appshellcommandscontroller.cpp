@@ -36,6 +36,7 @@
 #include "audio/common/soundfonttypes.h"
 
 #include "../appshellcommands.h"
+#include "../fermataviewsettings.h"
 #include "project/projectcommands.h"
 #include "playback/playbackcommands.h"
 
@@ -59,6 +60,10 @@ void AppshellCommandsController::init()
 
     cd->onRequest<RestartCommand>(this, [this]() { return restart(); });
     cd->onRequest<FullScreenCommand>(this, [this]() { return toggleFullScreen(); });
+    cd->onRequest<ToggleFermataViewCommand>(this, []() {
+        fermata::setEnabled(!fermata::enabled());
+        return make_ok();
+    });
 
     cd->onRequest<AboutMuseScoreCommand>(this, [this]() { return openAboutDialog(); });
     cd->onRequest<AboutQtCommand>(this, [this]() { return openAboutQtDialog(); });

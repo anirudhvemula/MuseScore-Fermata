@@ -209,6 +209,14 @@ struct ToggleUndoHistoryDockCommand {
     cprop_decl redirect = ToggleDockCommand(DockPanel::UndoHistory);
 };
 
+struct ToggleFermataViewCommand {
+    cprop_decl id = Command("command://app/view/fermata");
+    cprop_decl title = MnemonicString("action", "&Fermata View");
+    cprop_decl description = TranslatableString("action", "Show or hide Fermata View");
+    cprop_decl decoration = Decoration(Checkable::Yes);
+    cprop_decl availabilities = Availability::UI;
+};
+
 struct ToggleNavigatorDockCommand {
     cprop_decl id = Command("command://app/dock/toggle-navigator");
     cprop_decl title = MnemonicString("action", "&Navigator");

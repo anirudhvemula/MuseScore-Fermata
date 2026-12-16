@@ -35,6 +35,7 @@
 #include "interactive/iinteractive.h"
 #include "iappshellstate.h"
 #include "iappshellcommandscontroller.h"
+#include "fermataviewsettings.h"
 
 namespace mu::appshell {
 class AppshellCommandsState : public muse::rcommand::IModuleCommandsState, public muse::Contextable, public muse::async::Asyncable

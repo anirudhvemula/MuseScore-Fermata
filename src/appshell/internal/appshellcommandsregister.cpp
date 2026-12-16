@@ -54,6 +54,7 @@ static const std::vector<CommandInfo>& s_commandInfos()
         makeCommandInfo<ToggleSelectionFilterDockCommand>(),
         makeCommandInfo<ToggleUndoHistoryDockCommand>(),
         makeCommandInfo<ToggleNavigatorDockCommand>(),
+        makeCommandInfo<ToggleFermataViewCommand>(),
         makeCommandInfo<ToggleBrailleDockCommand>(),
         makeCommandInfo<ToggleTimelineDockCommand>(),
         makeCommandInfo<ToggleMixerDockCommand>(),
