@@ -38,10 +38,10 @@ put its Qt and codec DLLs on PATH. Supply the Qt platform plugin directory
 if the offscreen plugin is missing from the installation.
 
 ```powershell
-cmake --build R:/msvc.build/short --config RelWithDebInfo --parallel 3 `
+cmake --build R:/msvc.build/short --config RelWithDebInfo --parallel 2 `
     --target fermata_analysis_tests fermata_lab_tests fermata_audio_tests
 ctest --test-dir R:/msvc.build/short -C RelWithDebInfo -R '^fermata_' --output-on-failure
-python src/fermata/tests/offscreen_smoke.py R:/msvc.build/short/install/bin/MuseScoreFermata5.exe `
+python src/fermata/tests/offscreen_smoke.py R:/msvc.build/short/rc-install/bin/MuseScoreFermata5.exe `
     --platform-plugin-dir "$env:QT_DIR/plugins/platforms" --check-export
 ```
 
@@ -127,8 +127,10 @@ stays clean when the autosave timer fires. That check takes about a minute.
 
 On Python 3.11 or newer, verify the published checksums, extract the setup
 EXE and MSI without installing them, and compare the payloads with the deployed
-application. The script also checks for global file or protocol registration
-and the upstream update task.
+application by relative path and SHA-256. The script checks executable
+registration and the desktop and Start menu shortcut targets. It also detects
+global file or protocol registration, the upstream update task and accidental
+distribution of MNX development files.
 
 ~~~powershell
 python src/fermata/tests/verify_windows_package.py msvc.build/release msvc.build/short/rc-install msvc.build/rc-wix/dark.exe

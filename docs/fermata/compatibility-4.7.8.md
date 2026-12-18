@@ -63,8 +63,8 @@ uses explicit paths. The project scenario tests exercise explicit and interactiv
 recovery provenance, cancellation and Ruby export to a temporary file.
 
 All 11 repository demos passed after resaving in 4.7.8 (21,479 notes,
-191 hairpins). The Windows RelWithDebInfo build and eight selected CTest
-suites passed, including both save-routing tests.
+191 hairpins). The Windows RelWithDebInfo build and nine selected CTest
+suites passed, including save-routing and recovery tests.
 
 Studio rejected the native 5.00 Adeste conversion (exit 1320, no output).
 The same demo exported to MusicXML and reopened in Studio preserved the

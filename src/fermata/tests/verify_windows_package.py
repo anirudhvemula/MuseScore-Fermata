@@ -2,7 +2,6 @@
 """Verify WiX Burn, CPack MSI and ZIP contents without installing software."""
 
 import argparse
-from collections import Counter
 import hashlib
 from pathlib import Path
 import subprocess
@@ -14,6 +13,38 @@ import zipfile
 def digest(path):
     with path.open('rb') as source:
         return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
+def msi_layout(xml):
+    root = xml.find(".//{*}Directory[@Id='ProgramFiles64Folder']/{*}Directory[@Id='INSTALL_ROOT']")
+    if root is None or root.get('Name') != 'MuseScoreFermata5':
+        raise ValueError('Unexpected application install directory')
+    paths = {}
+
+    def visit(directory, prefix):
+        for item in directory.findall('{*}Component/{*}File'):
+            name = prefix + item.attrib['Name']
+            if name in paths:
+                raise ValueError(f'Duplicate MSI path: {name}')
+            paths[name] = item.attrib['Id']
+        for child in directory.findall('{*}Directory'):
+            visit(child, prefix + child.attrib['Name'] + '/')
+
+    visit(root, '')
+    if len(paths) != len(xml.findall('.//{*}File')):
+        raise ValueError('MSI installs files outside the runtime tree')
+    app = paths.get('bin/MuseScoreFermata5.exe')
+    if not app:
+        raise ValueError('Application missing from bin')
+    shortcuts = {item.get('Directory') for item in xml.findall('.//{*}Shortcut')
+                 if item.get('Target') == f'[#{app}]'}
+    if not {'DesktopFolder', 'PROGRAM_MENU_FOLDER'}.issubset(shortcuts):
+        raise ValueError('Application shortcut targets missing')
+    key = r'software\microsoft\windows\currentversion\app paths\musescorefermata5.exe'
+    if not any(row.get('Key', '').lower() == key and row.get('Value') == r'[INSTALL_ROOT]bin\MuseScoreFermata5.exe'
+               for row in xml.findall('.//{*}RegistryValue')):
+        raise ValueError('Wrong executable registered in App Paths')
+    return paths
 
 
 def verify(args):
@@ -46,23 +77,32 @@ def verify(args):
             if 'RegisterUpdateTask' in row.get('Id', ''):
                 raise ValueError('Unexpected update task')
         payload = tmp / 'msi' / 'File'
-        files = {p.relative_to(args.runtime).as_posix(): p for p in args.runtime.rglob('*') if p.is_file()}
+        files = {}
+        for path in args.runtime.rglob('*'):
+            name = path.relative_to(args.runtime).as_posix()
+            if name.startswith('include/mnxdom/') or name in ('lib/mnxdom.lib', 'lib/pkgconfig/mnxdom.pc'):
+                continue
+            if path.is_file():
+                files[name] = path
         required = {'bin/MuseScoreFermata5.exe', 'bin/platforms/qwindows.dll', 'bin/platforms/qoffscreen.dll',
                     'bin/Qt6Core.dll', 'qml/QtQuick/qmldir', 'LICENSE.txt'}
         if not required.issubset(files) or 'bin/MuseScoreStudio5.exe' in files:
             raise ValueError('Unexpected runtime layout')
         if len(list(payload.iterdir())) != len(files):
             raise ValueError('MSI and runtime file counts differ')
+        installed = msi_layout(xml)
+        if files.keys() != installed.keys():
+            raise ValueError(f'MSI paths differ from runtime: {files.keys() ^ installed.keys()}')
         with zipfile.ZipFile(archive) as z:
             names = {item.filename.removeprefix('./'): item for item in z.infolist() if not item.is_dir()}
+            if len(names) != sum(not item.is_dir() for item in z.infolist()):
+                raise ValueError('Duplicate ZIP entries')
             if files.keys() != names.keys():
                 raise ValueError('ZIP and runtime file lists differ')
-            msi_ids = {row.get('Id') for row in xml.findall('.//{*}File')}
-            expected = {name: digest(path) for name, path in files.items()}
-            installed = Counter(digest(payload / file_id) for file_id in msi_ids)
-            if installed != Counter(expected.values()):
-                raise ValueError('MSI payload differs from deployment')
-            for name, checksum in expected.items():
+            for name, path in files.items():
+                checksum = digest(path)
+                if digest(payload / installed[name]) != checksum:
+                    raise ValueError(f'MSI content mismatch for {name}')
                 with z.open(names[name]) as item:
                     if hashlib.file_digest(item, 'sha256').hexdigest() != checksum:
                         raise ValueError(f'ZIP content mismatch for {name}')

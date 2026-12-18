@@ -31,7 +31,9 @@ cmake --build R:/msvc.build/short --config RelWithDebInfo --parallel 2 `
 The release script deploys Qt from the two source trees, copies the
 offscreen plugin and license, then creates an MSI with CPack and a setup
 EXE with WiX Burn. Use the WiX 3.14.1 binaries directory containing candle,
-light and WixBalExtension. The ZIP contains the complete deployed tree.
+light and WixBalExtension. The ZIP contains the same runtime as the MSI.
+Both packages exclude the MNX development headers, static library and
+pkg-config file installed by the dependency.
 
 ~~~powershell
 & ./buildscripts/packaging/Windows/PackageFermata.ps1 `
