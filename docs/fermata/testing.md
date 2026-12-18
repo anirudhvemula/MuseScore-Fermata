@@ -54,14 +54,15 @@ The recorder executes Ruby code. Use it only with trusted test exports.
 The native test checks mixer registration, channel and sample-rate changes,
 shutdown and restart. Neither test drives a physical audio device.
 
-The December 2026 compression check compared exports of all 11 repository
+An earlier December 2026 compression check compared exports of all 11 repository
 demos using the Sonic Pi 4.6 pre-parser, bundled Ruby 3.4.4 and the silent
 event recorder. All 37,955 note and sample events matched by track, order,
 onset, synth or sample, pitch, sustain and amplitude. Combined script size
 fell from 2,980,536 to 470,807 bytes. The largest export, `goldberg.mscz`,
 still needed file playback. Sonic Pi's `run_file` method loaded its 34,178
 events into the recorder. Live sound and interactive clipboard behavior
-still need manual checks.
+still need manual checks. See the [release log](release-log.md) for the
+latest demo export and playback trace counts.
 
 ## Earlier Windows verification
 
