@@ -1,7 +1,16 @@
 # MuseScore Fermata
 
 **Music beyond notation.**
+<br>
+Compose · Visualize · Analyze · Program · Perform
 
+> MuseScore Fermata will preserve the powerful capabilities of the original MuseScore while extending its creative possibilities through interactive instruments, audio engineering, computational music and immersive visual experiences. <br>
+> Just as a fermata extends a musical note beyond its prescribed duration, MuseScore Fermata extends MuseScore beyond its original boundaries.
+
+<br>
+<img width="1920" height="1017" alt="Screenshot" src="https://github.com/user-attachments/assets/29073660-5073-44f8-a78d-b172d06dcea0" />
+
+<br><br>
 MuseScore Fermata is an independent fork of [MuseScore Studio](https://github.com/musescore/MuseScore).
 It keeps the C++ notation editor, Qt Quick interface, playback and interchange
 tools and adds a workspace for exploring the music as it plays.
@@ -20,7 +29,7 @@ the score, instruments and analysis views.
   lines during playback. **File → Export** writes a Ruby script. Run it in Sonic Pi separately.
 - [Smart Fit and Fit All Instruments](docs/fermata/score-zoom.md) scale the current system to the available height.
 
-![Score, piano and live analysis in Fermata View](docs/fermata/workspace.png)
+
 
 ## Windows x64 preview
 
