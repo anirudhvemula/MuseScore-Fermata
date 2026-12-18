@@ -79,7 +79,7 @@ if (OS_IS_MAC)
 elseif (OS_IS_WIN)
     set(MUSE_APP_INSTALL_RESOURCES_LOCATION ".")
 else()
-    set(MUSE_APP_INSTALL_RESOURCES_LOCATION "share/mscore${MUSE_APP_INSTALL_SUFFIX}-${MUSE_APP_VERSION_MAJ_MIN}")
+    set(MUSE_APP_INSTALL_RESOURCES_LOCATION "share/mscore-fermata${MUSE_APP_INSTALL_SUFFIX}-${MUSE_APP_VERSION_MAJ_MIN}")
 endif()
 
 ###########################################

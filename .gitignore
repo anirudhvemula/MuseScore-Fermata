@@ -96,3 +96,18 @@ compile_commands.json
 
 # QML language server
 **/.qmlls.ini
+
+# Local reference captures and third-party media
+/refer/
+
+# Locally downloaded upstream installers and generated review bundles
+/MuseScore-Studio-*.msi
+/CLAUDE_CODE_REVIEW.md
+/CLAUDE_REVIEW_BUNDLE.md
+
+# Local source dumps, point-in-time inventories and machine-specific audit notes
+/docs/fermata/Fermata-source-review.md
+/docs/fermata/fork-change-inventory.md
+/docs/fermata/review-inventory.md
+/docs/fermata/independent-code-review.md
+/fermata-docs/

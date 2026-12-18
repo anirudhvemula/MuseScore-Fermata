@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "sonicpigenerator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <locale>
+#include <map>
+#include <sstream>
+#include <tuple>
+#include <utility>
+
+using namespace mu::fermata;
+
+namespace {
+struct Step {
+    size_t source;
+    int64_t gap;
+    double pitch;
+    size_t voice;
+};
+
+struct Voice {
+    std::string name;
+    int64_t duration; // Zero denotes a percussion sample.
+    double amplitude;
+
+    bool operator<(const Voice& other) const
+    {
+        return std::tie(name, duration, amplitude) < std::tie(other.name, other.duration, other.amplitude);
+    }
+};
+
+struct Phrase {
+    size_t width = 1;
+    size_t copies = 1;
+    size_t savedSteps() const { return (copies - 1) * width; }
+};
+
+// For each possible period, walk backwards once to count matching suffixes.
+// The first note may have a different lead-in from subsequent iterations.
+std::vector<Phrase> findPhrases(const std::vector<Step>& track)
+{
+    constexpr size_t MAX_PERIOD = 256;
+    std::vector<Phrase> best(track.size());
+    for (size_t width = 1; width <= std::min(MAX_PERIOD, track.size() / 2); ++width) {
+        size_t matching = 0;
+        for (size_t i = track.size() - width; i-- > 0;) {
+            const auto& a = track[i];
+            const auto& b = track[i + width];
+            if (a.pitch != b.pitch || a.voice != b.voice) {
+                matching = 0;
+                continue;
+            }
+            ++matching;
+            if (matching >= width) {
+                const Phrase candidate { width, 1 + matching / width };
+                if (candidate.savedSteps() > best[i].savedSteps()) {
+                    best[i] = candidate;
+                }
+            }
+            if (a.gap != b.gap) {
+                matching = 0;
+            }
+        }
+    }
+    return best;
+}
+
+std::string seconds(int64_t us)
+{
+    auto value = std::to_string(us / 1000000);
+    if (us % 1000000) {
+        auto fraction = std::to_string(1000000 + us % 1000000).substr(1);
+        fraction.erase(fraction.find_last_not_of('0') + 1);
+        value += "." + fraction;
+    }
+    return value;
+}
+
+std::string level(double amplitude)
+{
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::fixed << std::setprecision(6) << amplitude;
+    auto value = out.str();
+    value.erase(value.find_last_not_of('0') + 1);
+    if (value.back() == '.') { value.pop_back(); }
+    return value;
+}
+
+// Emit both forms from the same timed events. Small scores and highly
+// repetitive parts often need less code with ordinary play/sample commands.
+class ScriptWriter
+{
+public:
+    ScriptWriter(bool compact, SonicPiGenerator::LineMap lineMap)
+        : m_compact(compact), m_mapLines(lineMap == SonicPiGenerator::LineMap::Include) {}
+
+    void track(const std::vector<Step>& steps, const std::vector<Voice>& voices, const std::vector<Phrase>& phrases)
+    {
+        line("");
+        line("in_thread do");
+        m_synth.clear();
+        size_t pos = 0;
+        while (pos < steps.size()) {
+            Phrase phrase = phrases[pos];
+            // A very short loop costs more than a few compact note pairs.
+            if (m_compact && phrase.savedSteps() < 6) { phrase = {}; }
+            const bool loop = phrase.copies > 1;
+            const bool leadIn = loop && steps[pos].gap != steps[pos + phrase.width].gap;
+            if (loop) {
+                const auto gap = steps[pos + phrase.width].gap;
+                if (leadIn && steps[pos].gap) { line("  sleep " + seconds(steps[pos].gap)); }
+                line("  " + std::to_string(phrase.copies) + ".times do" + (leadIn && gap ? " |pass|" : ""));
+                if (leadIn && gap) { line("    sleep " + seconds(gap) + " if pass > 0"); }
+                m_synth.clear();
+            }
+            const std::string indent = loop ? "    " : "  ";
+            const size_t first = m_script.eventLines.size();
+            for (size_t j = 0; j < phrase.width; ++j) {
+                const auto& step = steps[pos + j];
+                const int64_t gap = leadIn && j == 0 ? 0 : step.gap;
+                if (m_compact) {
+                    appendPair(indent, step, gap, voices[step.voice]);
+                } else {
+                    writeNote(indent, step, gap, voices[step.voice]);
+                }
+            }
+            if (loop) {
+                line("  end");
+                m_synth.clear(); // A later note must not depend on loop-local synth state.
+                for (size_t j = phrase.width; m_mapLines && j < phrase.width * phrase.copies; ++j) {
+                    const int row = m_script.eventLines[first + j % phrase.width].line;
+                    m_script.eventLines.push_back({ steps[pos + j].source, row });
+                }
+            }
+            pos += phrase.width * phrase.copies;
+        }
+        line("end");
+    }
+
+    SonicPiScript finish(const std::string& title)
+    {
+        std::string header = "# Generated by MuseScore Fermata\n# Title: " + title
+                             + "\n# For large scores, use run_file 'path/to/score.rb' in Sonic Pi.\nuse_bpm 60\nuse_debug false\n";
+        if (m_compact) {
+            header += "# Steps: wait (s), sustain (s), amplitude, synth or sample\nsteps = [\n";
+            header += m_table;
+            header += "]\n# Pairs: MIDI pitch, step index\n"
+                      "seq = lambda do |*pairs|\n"
+                      "  pairs.each_slice(2) do |key, idx|\n"
+                      "    gap, dur, level, voice = steps[idx]\n"
+                      "    sleep gap if gap > 0\n"
+                      "    if dur > 0\n"
+                      "      synth voice, note: key, attack: 0, sustain: dur, release: 0, amp: level\n"
+                      "    else\n"
+                      "      sample voice, amp: level\n"
+                      "    end\n"
+                      "  end\n"
+                      "end\n";
+        }
+        const int offset = int(std::count(header.begin(), header.end(), '\n'));
+        for (auto& event : m_script.eventLines) { event.line += offset; }
+        m_script.code.insert(0, header);
+        return std::move(m_script);
+    }
+
+private:
+    void line(const std::string& text)
+    {
+        flushPairs();
+        m_script.code += text + "\n";
+        ++m_row;
+    }
+
+    void writeNote(const std::string& indent, const Step& step, int64_t gap, const Voice& voice)
+    {
+        if (gap) { line(indent + "sleep " + seconds(gap)); }
+        if (voice.duration && voice.name != m_synth) {
+            line(indent + "use_synth :" + voice.name);
+            m_synth = voice.name;
+        }
+        if (m_mapLines) { m_script.eventLines.push_back({ step.source, m_row }); }
+        if (voice.duration) {
+            line(indent + "play " + level(step.pitch) + ", attack: 0, sustain: "
+                 + seconds(voice.duration) + ", release: 0, amp: " + level(voice.amplitude));
+        } else {
+            line(indent + "sample :" + voice.name + ", amp: " + level(voice.amplitude));
+        }
+    }
+
+    void appendPair(const std::string& indent, const Step& step, int64_t gap, const Voice& voice)
+    {
+        const auto [it, added] = m_indices.emplace(std::make_pair(gap, step.voice), m_indices.size());
+        if (added) {
+            m_table += "  [" + seconds(gap) + "," + seconds(voice.duration) + "," + level(voice.amplitude)
+                       + ",:" + voice.name + "],\n";
+        }
+        if (m_pairs == 6) { flushPairs(); }
+        if (m_mapLines) { m_script.eventLines.push_back({ step.source, m_row }); }
+        m_script.code += m_pairs ? ", " : indent + "seq[";
+        m_script.code += level(step.pitch) + "," + std::to_string(it->second);
+        ++m_pairs;
+    }
+
+    void flushPairs()
+    {
+        if (m_pairs) {
+            m_script.code += "]\n";
+            m_pairs = 0;
+            ++m_row;
+        }
+    }
+
+    const bool m_compact;
+    const bool m_mapLines;
+    SonicPiScript m_script;
+    int m_row = 0;
+    int m_pairs = 0;
+    std::string m_synth;
+    std::map<std::pair<int64_t, size_t>, size_t> m_indices;
+    std::string m_table;
+};
+}
+
+SonicPiScript SonicPiGenerator::generate(const std::vector<SonicPiNote>& notes, const std::string& title, LineMap lineMap)
+{
+    std::map<int, std::vector<Step>> tracks;
+    std::map<Voice, size_t> indices;
+    std::vector<Voice> voices;
+    for (size_t i = 0; i < notes.size(); ++i) {
+        const auto& n = notes[i];
+        if (!std::isfinite(n.pitch) || n.pitch < 0 || n.pitch > 127 || n.startUs < 0 || n.durationUs <= 0 || !std::isfinite(n.amplitude)) {
+            continue;
+        }
+        const auto name = n.percussion ? percussionSample(int(std::lround(n.pitch))) : safeSynth(n.synth);
+        if (name.empty()) { continue; }
+        const Voice voice { name, n.percussion ? 0 : n.durationUs, std::clamp(n.amplitude, 0.0, 1.0) };
+        const auto [it, added] = indices.emplace(voice, voices.size());
+        if (added) { voices.push_back(voice); }
+        tracks[n.track].push_back({ i, 0, n.pitch, it->second });
+    }
+    if (tracks.empty()) { return {}; }
+
+    // Sonic Pi's pre-parser scans comments for assignments to built-in
+    // names (e.g. "ring = 1"). Use a fullwidth equals sign in metadata.
+    std::string safeTitle;
+    for (unsigned char c : title) {
+        if (c == '=') { safeTitle += "\xEF\xBC\x9D"; }
+        else { safeTitle += c < 32 || c == 127 ? ' ' : char(c); }
+    }
+    ScriptWriter plain(false, lineMap);
+    ScriptWriter compact(true, lineMap);
+    for (auto& entry : tracks) {
+        auto& track = entry.second;
+        std::stable_sort(track.begin(), track.end(), [&](const Step& a, const Step& b) {
+            return notes[a.source].startUs < notes[b.source].startUs;
+        });
+        int64_t previous = 0;
+        for (auto& step : track) {
+            const auto start = notes[step.source].startUs;
+            step.gap = start - previous;
+            previous = start;
+        }
+        const auto phrases = findPhrases(track);
+        plain.track(track, voices, phrases);
+        compact.track(track, voices, phrases);
+    }
+    auto direct = plain.finish(safeTitle);
+    auto packed = compact.finish(safeTitle);
+    return packed.code.size() < direct.code.size() ? std::move(packed) : std::move(direct);
+}
+
+std::string SonicPiGenerator::safeSynth(const std::string& name)
+{
+    static const std::vector<std::string> allowed { "piano", "sine", "blade", "dark_ambience", "fm", "saw", "hollow" };
+    return std::find(allowed.begin(), allowed.end(), name) != allowed.end() ? name : "piano";
+}
+
+std::string SonicPiGenerator::percussionSample(int pitch)
+{
+    switch (pitch) {
+    case 35: case 36: return "drum_bass_hard";
+    case 37: case 38: case 40: return "drum_snare_hard";
+    case 42: case 44: return "drum_cymbal_closed";
+    case 46: return "drum_cymbal_open";
+    case 41: case 43: return "drum_tom_lo_hard";
+    case 45: case 47: case 48: return "drum_tom_mid_hard";
+    case 50: return "drum_tom_hi_hard";
+    case 49: case 51: case 52: case 53: case 55: case 57: case 59: return "drum_cymbal_hard";
+    case 39: return "perc_snap";
+    case 54: case 56: return "perc_bell";
+    case 60: case 61: case 62: case 63: case 64: case 65: case 66: return "drum_tom_hi_hard";
+    default: return {};
+    }
+}
+
+std::string SonicPiGenerator::harmonicScript(const std::vector<Harmonic>& harmonics, double frequency, double gain, double sampleRate)
+{
+    if (!std::isfinite(frequency) || !std::isfinite(gain) || !std::isfinite(sampleRate)
+        || frequency <= 0 || sampleRate <= 0) { return {}; }
+    double sum = 0;
+    for (size_t i = 0; i < harmonics.size(); ++i) {
+        const auto& h = harmonics[i];
+        const double hz = (i + 1) * frequency;
+        const double midi = 69 + 12 * std::log2(hz / 440.0);
+        if (h.enabled && std::isfinite(h.amplitude) && hz < sampleRate / 2 && midi >= 0 && midi <= 127) {
+            sum += std::abs(h.amplitude);
+        }
+    }
+    if (sum <= 0 || !std::isfinite(sum)) {
+        return {};
+    }
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << "# MuseScore Fermata harmonic synthesis\n# Oscillator phase may differ from the studio.\nuse_bpm 60\nuse_synth :sine\n";
+    out << std::fixed << std::setprecision(8);
+    for (size_t i = 0; i < harmonics.size(); ++i) {
+        const auto& h = harmonics[i];
+        const double hz = (i + 1) * frequency;
+        if (!h.enabled || !std::isfinite(h.amplitude) || h.amplitude == 0 || hz >= sampleRate / 2) { continue; }
+        const double midi = 69 + 12 * std::log2(hz / 440.0);
+        if (midi < 0 || midi > 127) { continue; }
+        out << "# H" << i + 1 << "\nplay " << midi << ", attack: 0.01, sustain: 1.98, release: 0.01, amp: "
+            << std::abs(h.amplitude) / sum * std::clamp(gain, 0.0, 1.0) << "\n";
+    }
+    return out.str();
+}

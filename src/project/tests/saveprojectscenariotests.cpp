@@ -366,6 +366,41 @@ TEST_F(SaveProjectScenarioTests, SaveProject_ExistingLocalScore_SavesWithoutAski
     EXPECT_TRUE(ret);
 }
 
+TEST_F(SaveProjectScenarioTests, SaveProject_LocalV4Score_CancelPreservesOriginal)
+{
+    ON_CALL(*m_project, needsFormatUpgrade()).WillByDefault(Return(true));
+    givenUserCancelsTheSaveDialog();
+    EXPECT_CALL(*m_interactive, selectSavingFile(_, _, _, _)).Times(1);
+    EXPECT_CALL(*m_project, save(_, _, _)).Times(0);
+    EXPECT_FALSE(saveProject(SaveMode::Save));
+}
+
+TEST_F(SaveProjectScenarioTests, ExplicitSaveCannotAdoptRubyExport)
+{
+    EXPECT_CALL(*m_project, save(_, _, _)).Times(0);
+    EXPECT_FALSE(saveProjectAt(io::path_t("score.rb")));
+    EXPECT_FALSE(await(m_scenario->saveProject(io::path_t("score.RB"))));
+}
+
+TEST_F(SaveProjectScenarioTests, ExplicitSaveOfLegacyProjectAlsoRequiresConfirmation)
+{
+    ON_CALL(*m_project, needsFormatUpgrade()).WillByDefault(Return(true));
+    givenUserCancelsTheSaveDialog();
+    EXPECT_CALL(*m_interactive, selectSavingFile(_, _, _, _)).Times(2);
+    EXPECT_CALL(*m_project, save(_, _, _)).Times(0);
+    EXPECT_FALSE(saveProjectAt(io::path_t("score.mscz")));
+    EXPECT_FALSE(await(m_scenario->saveProject(io::path_t("score.mscz"))));
+}
+
+TEST_F(SaveProjectScenarioTests, SaveProject_LocalV4Score_UsesChosenV5Path)
+{
+    ON_CALL(*m_project, needsFormatUpgrade()).WillByDefault(Return(true));
+    const io::path_t chosen = "score - Fermata 5.mscz";
+    givenUserPicksLocalFile(chosen);
+    EXPECT_CALL(*m_project, save(chosen, SaveMode::SaveAs, true)).Times(1);
+    EXPECT_TRUE(saveProject(SaveMode::Save));
+}
+
 TEST_F(SaveProjectScenarioTests, SaveProject_ExistingCloudScore_SavesWithoutAsking)
 {
     //! [GIVEN] An already saved cloud score...

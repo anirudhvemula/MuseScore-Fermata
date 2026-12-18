@@ -105,14 +105,14 @@ void MainWindowTitleProvider::update()
     project::INotationProjectPtr project = context()->project();
 
     if (!project) {
-        setTitle(muse::qtrc("appshell", "MuseScore Studio"));
+        setTitle(muse::qtrc("appshell", "MuseScore Fermata"));
         setFilePath("");
         setFileModified(false);
         return;
     }
 
     notation::INotationPtr notation = context()->currentNotation();
-    setTitle(notation->projectNameAndPartName());
+    setTitle(notation->projectNameAndPartName() + " – " + muse::qtrc("appshell", "MuseScore Fermata"));
 
     setFilePath((project->isNewlyCreated() || project->isCloudProject())
                 ? "" : project->path().toQString());

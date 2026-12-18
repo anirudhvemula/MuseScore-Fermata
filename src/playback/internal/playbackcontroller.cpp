@@ -286,6 +286,11 @@ void PlaybackController::seekRawTick(const midi::tick_t tick, const bool flushSo
     seek(playedTickToSecs(playedTick.val), flushSound);
 }
 
+muse::async::Channel<audio::secs_t> PlaybackController::playbackSeeked() const
+{
+    return m_playbackSeeked;
+}
+
 void PlaybackController::seek(const audio::secs_t secs, const bool flushSound)
 {
     IF_ASSERT_FAILED(currentPlayer()) {
@@ -293,6 +298,7 @@ void PlaybackController::seek(const audio::secs_t secs, const bool flushSound)
     }
 
     currentPlayer()->seek(secs, flushSound);
+    m_playbackSeeked.send(secs);
 }
 
 bool PlaybackController::isPlaybackInited() const
@@ -402,7 +408,7 @@ void PlaybackController::playElements(const std::vector<const notation::Engravin
         return;
     }
 
-    if ((!configuration()->playNotesWhenEditing()) || (isMidi && !configuration()->playNotesOnMidiInput())) {
+    if ((!params.explicitAudition && !configuration()->playNotesWhenEditing()) || (isMidi && !configuration()->playNotesOnMidiInput())) {
         return;
     }
 

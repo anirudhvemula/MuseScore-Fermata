@@ -598,6 +598,20 @@ static const std::vector<CommandInfo>& s_commandInfos()
             Decoration()
         },
         CommandInfo {
+            SMART_FIT_COMMAND,
+            TranslatableString("action", "Smart Fit"),
+            TranslatableString("action", "Smart Fit"),
+            InputSchema(),
+            Decoration()
+        },
+        CommandInfo {
+            FIT_ALL_INSTRUMENTS_COMMAND,
+            TranslatableString("action", "Fit All Instruments"),
+            TranslatableString("action", "Fit All Instruments"),
+            InputSchema(),
+            Decoration()
+        },
+        CommandInfo {
             ZOOM_TO_TWO_PAGES_COMMAND,
             TranslatableString("action", "Zoom to two pages"),
             TranslatableString("action", "Zoom to two pages"),

@@ -23,11 +23,14 @@ public:
     Analysis analyze(const std::vector<float>& samples, double sampleRate);
 
 private:
-    void fft();
     size_t m_size = 0;
     std::vector<float> m_window;
     std::vector<std::complex<float> > m_fft;
     std::vector<double> m_difference;
+    std::vector<double> m_filtered;
+    std::vector<double> m_kernel;
+    std::vector<float> m_validationWindow;
+    std::vector<std::complex<float>> m_validation;
     double m_windowSum = 0.0;
 };
 }

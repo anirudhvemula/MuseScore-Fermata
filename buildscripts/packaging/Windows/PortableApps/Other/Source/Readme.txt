@@ -23,7 +23,7 @@ INSTALLATION / DIRECTORY STRUCTURE
 ===================================
 By default, the program expects the following directory structure:
 
--\ <--- Directory with MuseScorePortable.exe
+-\ <--- Directory with MuseScoreFermataPortable.exe
 ├── App\
 │   ├── AppInfo\
 │   └── MuseScore\
@@ -41,17 +41,17 @@ search for user custom data, as well as the default place for the 'Save as...' d
 *******************************************************
 
 The folder -\Data\settings contains MuseScore and Qml settings, as well as custom workspaces, 
-autosaved and recovered files. It also contains MuseScorePortable specific settings. This folder 
+autosaved and recovered files. It also contains MuseScoreFermataPortable specific settings. This folder
 can be deleted to revert MuseScore to factory settings (note: any customization will be lost in 
 that case).
 
 MUSESCOREPORTABLE.INI CONFIGURATION
 ====================================
 Some configuration in the PortableApps.com Launcher can be overridden by the user in an INI file 
-next to MuseScorePortable.exe called MuseScorePortable.ini.
+next to MuseScoreFermataPortable.exe called MuseScoreFermataPortable.ini.
 If you are happy with the default options, it is not necessary, though.  There is an example INI 
 included with this package to get you started.  To use it, copy AppNamePortable.ini from this 
-directory to MuseScorePortable.ini next to MuseScorePortable.exe.
+directory to MuseScoreFermataPortable.ini next to MuseScoreFermataPortable.exe.
 The options in the INI file are as follows:
 
    AdditionalParameters=

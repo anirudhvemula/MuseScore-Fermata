@@ -26,9 +26,11 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measurebase.h"
 #include "engraving/dom/mscore.h"
+#include "engraving/dom/system.h"
 #include "engraving/tests/utils/scorerw.h"
 
 #include "notation/view/internal/notationviewcontroller.h"
+#include "notation/view/internal/notationviewinputcontroller.h"
 #include "notation/view/internal/notationscenecontroller.h"
 
 #include "notation/tests/mocks/notationcommandscontrollermock.h"
@@ -326,7 +328,7 @@ TEST_F(Notation_NotationViewControllerTests, NextScreen_ContinuousView_MovesHori
     ON_CALL(m_view, currentScaling()).WillByDefault(Return(2.0));
 
     //! [THEN] The canvas is moved left by 80% of the screen in the logical units
-    EXPECT_CALL(m_view, moveCanvasHorizontal(DoubleEq(-VIEW_WIDTH * 0.8 / 2.0))).Times(1);
+    EXPECT_CALL(m_view, moveCanvas(DoubleEq(-VIEW_WIDTH * 0.8 / 2.0), 0)).Times(1);
 
     //! [WHEN] Go to the next screen
     m_controller->nextScreen();
@@ -339,7 +341,7 @@ TEST_F(Notation_NotationViewControllerTests, NextScreen_PageViewInTheMiddle_Move
     ON_CALL(m_view, notationContentRect()).WillByDefault(Return(RectF(0, 0, 3000, 5000)));
 
     //! [THEN] The canvas is moved up by 80% of the screen
-    EXPECT_CALL(m_view, moveCanvasVertical(DoubleEq(-VIEW_HEIGHT * 0.8))).Times(1);
+    EXPECT_CALL(m_view, moveCanvas(0, DoubleEq(-VIEW_HEIGHT * 0.8))).Times(1);
 
     //! [WHEN] Go to the next screen
     m_controller->nextScreen();
@@ -378,6 +380,75 @@ TEST_F(Notation_NotationViewControllerTests, SetViewMode_SetsTheViewModeOfTheNot
 
     //! [WHEN] Set the continuous view
     m_controller->setViewMode(ViewMode::LINE);
+}
+
+TEST_F(Notation_NotationViewControllerTests, InstrumentFit_FallbackCentersAndExitsAutomaticFit)
+{
+    m_controller->init();
+    ZoomType mode = ZoomType::SmartFit;
+    ON_CALL(*m_configuration, defaultZoomType()).WillByDefault(Return(mode));
+    ON_CALL(*m_viewState, setZoomType(_)).WillByDefault([&](ZoomType type) { mode = type; });
+    ON_CALL(*m_viewState, zoomType()).WillByDefault([&]() { return ValCh<ZoomType> { mode }; });
+    ON_CALL(m_view, viewSize()).WillByDefault(Return(SizeF(24, 24)));
+    EXPECT_CALL(m_view, moveCanvas(_, _)).Times(1);
+    m_controller->initZoom();
+    m_controller->initCanvasPos();
+    EXPECT_EQ(mode, ZoomType::Percentage);
+}
+
+TEST_F(Notation_NotationViewControllerTests, InstrumentFit_OnlyAnEffectivePanCancelsFit)
+{
+    ON_CALL(*m_viewState, zoomType()).WillByDefault(Return(ValCh<ZoomType> { ZoomType::SmartFit }));
+    EXPECT_CALL(m_view, moveCanvas(_, _)).WillOnce(Return(false)).WillOnce(Return(true));
+    EXPECT_CALL(*m_viewState, setZoomType(ZoomType::Percentage)).Times(1);
+    m_controller->startOfScore();
+    m_controller->startOfScore();
+}
+
+TEST_F(Notation_NotationViewControllerTests, InstrumentFit_UsesSystemBoundsAndRespectsManualNavigation)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(TEST_SCORE_PATH));
+    ASSERT_TRUE(score);
+    ON_CALL(*m_elements, msScore()).WillByDefault(Return(score.get()));
+    const System* system = score->firstMeasureMM()->system();
+    ASSERT_TRUE(system);
+    const double above = std::max(0.0, system->minTop());
+    const double height = system->height() + above + std::max(0.0, system->minBottom());
+    ASSERT_GT(height, 0.0);
+
+    givenTheZoomFrom1Percent();
+    m_controller->init();
+    ON_CALL(*m_configuration, defaultZoomType()).WillByDefault(Return(ZoomType::SmartFit));
+    ZoomType mode = ZoomType::Percentage;
+    ON_CALL(*m_viewState, setZoomType(_)).WillByDefault([&](ZoomType type) { mode = type; });
+    ON_CALL(*m_viewState, zoomType()).WillByDefault([&]() { return ValCh<ZoomType> { mode }; });
+    ON_CALL(m_view, viewSize()).WillByDefault(Return(SizeF(VIEW_WIDTH, 24.0 + height * 0.4)));
+    ON_CALL(m_view, currentScaling()).WillByDefault(Return(0.6));
+
+    EXPECT_CALL(m_view, setScaling(DoubleEq(0.6), _, false));
+    EXPECT_CALL(m_view, moveCanvas(DoubleEq(20.0 - system->canvasPos().x()),
+                                   DoubleEq(20.0 + above - system->canvasPos().y())));
+    m_controller->initZoom();
+    m_controller->initCanvasPos();
+    EXPECT_EQ(mode, ZoomType::SmartFit);
+    Mock::VerifyAndClearExpectations(&m_view);
+
+    EXPECT_CALL(m_view, moveCanvas(_, _)).Times(2);
+    EXPECT_CALL(m_view, setScaling(DoubleNear(0.4, 1e-6), _, false));
+    m_controller->fitInstruments(true);
+    EXPECT_EQ(mode, ZoomType::FitAllInstruments);
+
+    ON_CALL(m_view, viewSize()).WillByDefault(Return(SizeF(VIEW_WIDTH, 24.0 + height * 2)));
+    EXPECT_CALL(m_view, setScaling(DoubleEq(1.0), _, false));
+    m_controller->updateZoomAfterSizeChange();
+
+    NotationViewInputController input(&m_view, m_iocCtx);
+    ON_CALL(m_view, toLogical(PointF(10, 20))).WillByDefault(Return(PointF(10, 20)));
+    EXPECT_CALL(m_view, moveCanvas(10, 20)).WillOnce(Return(true));
+    input.dragCanvas(PointF(), PointF(10, 20));
+    EXPECT_EQ(mode, ZoomType::Percentage);
+    EXPECT_CALL(m_view, setScaling(_, _, _)).Times(0);
+    m_controller->updateZoomAfterSizeChange();
 }
 
 TEST_F(Notation_NotationViewControllerTests, EndOfScore_ShowsTheLastMeasureAtTheBottomRightOfTheView)

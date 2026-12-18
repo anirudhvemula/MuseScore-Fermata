@@ -29,6 +29,7 @@
 #include "global/defer.h"
 #include "global/io/file.h"
 #include "global/io/filestream.h"
+#include "fermata/atomicexport.h"
 #include "global/io/dir.h"
 
 #include "engraving/dom/masterscore.h"
@@ -103,6 +104,17 @@ Ret ConverterController::writeNotationToFile(INotationWriterPtr writer, INotatio
             }
         }
     };
+
+    if (io::suffix(filePath) == "rb") {
+        ret = mu::fermata::writeScriptAtomically(filePath, [&](IODevice& device) {
+            return writer->writeSync(notation, device, options);
+        });
+        if (!ret) {
+            removeCreatedDirs();
+            return make_ret(Err::OutFileFailedWrite);
+        }
+        return ret;
+    }
 
     FileStream outFile(filePath);
     outFile.setMeta("file_path", filePath.toStdString());

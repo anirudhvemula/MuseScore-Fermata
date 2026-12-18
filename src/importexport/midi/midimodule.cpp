@@ -27,6 +27,7 @@
 #include "internal/notationmidireader.h"
 #include "project/inotationwritersregister.h"
 #include "internal/notationmidiwriter.h"
+#include "internal/sonicpiwriter.h"
 
 #include "internal/midiconfiguration.h"
 
@@ -58,6 +59,7 @@ void MidiModule::resolveImports()
     auto writers = globalIoc()->resolve<INotationWritersRegister>(moduleName());
     if (writers) {
         writers->reg({ "mid", "midi", "kar" }, std::make_shared<NotationMidiWriter>(globalCtx()));
+        writers->reg({ "rb" }, std::make_shared<SonicPiWriter>());
     }
 }
 

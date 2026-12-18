@@ -28,6 +28,7 @@
 
 #include "global/io/fileinfo.h"
 #include "global/io/filestream.h"
+#include "fermata/atomicexport.h"
 
 #include "translation.h"
 #include "log.h"
@@ -531,6 +532,13 @@ Promise<Ret> ExportProjectScenario::writeFile(const INotationWriterPtr& writer, 
     //! NOTE Most writers stream to the destination device (file on disk).
     //! But there is one atypical case:
     //! Export score to unpacked directory - creates a directory and writes files to it
+
+    if (io::suffix(file.path) == "rb") {
+        return resolvedPromise(mu::fermata::writeScriptAtomically(file.path, [&](IODevice& device) {
+            return file.isMultiPart ? writer->writeListSync(file.notations, device, file.options)
+                                    : writer->writeSync(file.notations.front(), device, file.options);
+        }));
+    }
 
     // Remove previous file because we need to know whether
     // the writer writes at path

@@ -115,7 +115,7 @@ void NotationConfiguration::init()
 
     settings()->setDefaultValue(ENABLE_JIANPU, Val(false));
 
-    settings()->setDefaultValue(DEFAULT_ZOOM_TYPE, Val(ZoomType::Percentage));
+    settings()->setDefaultValue(DEFAULT_ZOOM_TYPE, Val(ZoomType::SmartFit));
     settings()->valueChanged(DEFAULT_ZOOM_TYPE).onReceive(this, [this](const Val&) {
         m_defaultZoomChanged.notify();
     });

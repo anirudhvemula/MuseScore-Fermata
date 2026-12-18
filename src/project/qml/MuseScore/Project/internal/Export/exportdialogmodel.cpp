@@ -103,6 +103,9 @@ ExportDialogModel::ExportDialogModel(QObject* parent)
                                      muse::qtrc("project/export", "MP4 video"),
                                      "Mp4SettingsPage.qml"),
 #endif
+        ExportType::makeWithSuffixes({ "rb" },
+                                     muse::qtrc("project/export", "Sonic Pi Ruby Script"),
+                                     muse::qtrc("project/export", "Sonic Pi Ruby scripts")),
         ExportType::makeWithSuffixes({ "mid", "midi", "kar" },
                                      muse::qtrc("project/export", "MIDI file"),
                                      muse::qtrc("project/export", "MIDI files"),

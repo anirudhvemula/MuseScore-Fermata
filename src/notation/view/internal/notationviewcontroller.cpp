@@ -30,6 +30,7 @@
 #include "engraving/dom/measurebase.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/system.h"
 
 #include "../../inotationelements.h"
 #include "../../inotationinteraction.h"
@@ -87,6 +88,13 @@ void NotationViewController::initZoom()
     notation()->viewState()->setZoomType(defaultZoomType);
 
     switch (defaultZoomType) {
+    case ZoomType::SmartFit:
+    case ZoomType::FitAllInstruments:
+        if (!applyInstrumentFit(defaultZoomType == ZoomType::FitAllInstruments, true)) {
+            notation()->viewState()->setZoomType(ZoomType::Percentage);
+            setScaling(scalingFromZoomPercentage(100), {}, false);
+        }
+        break;
     case ZoomType::Percentage:
         doSetZoom(configuration()->defaultZoom(), {});
         break;
@@ -106,6 +114,10 @@ void NotationViewController::initZoom()
 
 void NotationViewController::initCanvasPos()
 {
+    if (isInstrumentFit(notation()->viewState()->zoomType().val)) {
+        return;
+    }
+
     RectF notationContentRect = m_view->notationContentRect();
     double totalScoreWidth = notationContentRect.width();
     double totalScoreHeight = notationContentRect.height();
@@ -132,7 +144,12 @@ void NotationViewController::updateZoomAfterSizeChange()
         return;
     }
 
-    switch (notation()->viewState()->zoomType().val) {
+    const ZoomType type = notation()->viewState()->zoomType().val;
+    switch (type) {
+    case ZoomType::SmartFit:
+    case ZoomType::FitAllInstruments:
+        applyInstrumentFit(type == ZoomType::FitAllInstruments, false);
+        break;
     case ZoomType::Percentage:
         break;
     case ZoomType::PageWidth:
@@ -145,6 +162,64 @@ void NotationViewController::updateZoomAfterSizeChange()
         doZoomToTwoPages();
         break;
     }
+}
+
+void NotationViewController::fitInstruments(bool fitAll)
+{
+    if (notation() && applyInstrumentFit(fitAll, false)) {
+        notation()->viewState()->setZoomType(fitAll ? ZoomType::FitAllInstruments : ZoomType::SmartFit);
+    }
+}
+
+bool NotationViewController::applyInstrumentFit(bool fitAll, bool opening)
+{
+    const auto elements = notation()->elements();
+    const Score* score = elements ? elements->msScore() : nullptr;
+    const SizeF size = m_view->viewSize();
+    constexpr double padding = 12.0;
+    if (!score || size.height() <= 2 * padding || size.width() <= 2 * padding) {
+        return false;
+    }
+
+    // Skip title frames. Keep the current system in view when fitting later pages.
+    const PointF origin = m_view->viewportTopLeft();
+    const System* target = nullptr;
+    double bestDistance = 0.0;
+    for (const System* system : score->systems()) {
+        if (!system || !system->firstMeasure() || system->height() <= 0.0) {
+            continue;
+        }
+
+        const RectF bounds = system->canvasBoundingRect();
+        const double dx = std::max({ bounds.left() - origin.x(), origin.x() - bounds.right(), 0.0 });
+        const double dy = std::max({ bounds.top() - origin.y(), origin.y() - bounds.bottom(), 0.0 });
+        const double distance = dx * dx + dy * dy;
+        if (!target || distance < bestDistance) {
+            target = system;
+            bestDistance = distance;
+        }
+        if (opening || distance == 0.0) {
+            break;
+        }
+    }
+    if (!target) {
+        return false;
+    }
+
+    // System height covers the staves. Include the skyline for tempo, lyrics and other markings.
+    const PointF pos = target->canvasPos();
+    const double above = std::max(0.0, target->minTop());
+    const double height = above + target->height() + std::max(0.0, target->minBottom());
+    const double scale = (size.height() - 2 * padding) / height;
+    const double minimum = scalingFromZoomPercentage(fitAll ? m_possibleZoomPercentages.front() : 60);
+    setScaling(std::clamp(scale, minimum, scalingFromZoomPercentage(100)), {}, false);
+
+    const double inset = padding / m_view->currentScaling();
+    const PointF current = m_view->viewportTopLeft();
+    const double left = pos.x() - inset;
+    const double x = opening || origin.x() <= pos.x() ? left : origin.x();
+    m_view->moveCanvas(current.x() - x, current.y() - (pos.y() - above - inset));
+    return true;
 }
 
 void NotationViewController::zoomIn()
@@ -342,6 +417,13 @@ void NotationViewController::setViewMode(ViewMode viewMode)
     }
 }
 
+void NotationViewController::pan(double dx, double dy)
+{
+    if (m_view->moveCanvas(dx, dy) && notation()) {
+        notation()->viewState()->cancelInstrumentFit();
+    }
+}
+
 void NotationViewController::moveScreen(int direction)
 {
     const SizeF viewSize = m_view->viewSize();
@@ -351,22 +433,22 @@ void NotationViewController::moveScreen(int direction)
     }
     double scale = m_view->currentScaling();
     if (notation->viewMode() == ViewMode::LINE) {
-        m_view->moveCanvasHorizontal(viewSize.width() * direction * SCROLL_STEP / scale);
+        pan(viewSize.width() * direction * SCROLL_STEP / scale, 0);
     } else {
         PointF offset = m_view->toLogical(PointF());
         RectF rect = m_view->notationContentRect();
         if (direction > 0 && offset.y() <= 0.0) {
             if (offset.x() >= -NOTATION_SCREEN_PADDING) {
-                m_view->moveCanvas(viewSize.width() * direction * SCROLL_STEP / scale,
+                pan(viewSize.width() * direction * SCROLL_STEP / scale,
                                    offset.y() - NOTATION_SCREEN_PADDING - (rect.height() - viewSize.height() / scale));
             }
         } else if (direction < 0 && offset.y() >= (rect.height() - viewSize.height() / scale)) {
             double dx = viewSize.width() * direction * SCROLL_STEP / scale;
             if (offset.x() < rect.width() + NOTATION_SCREEN_PADDING + dx) {
-                m_view->moveCanvas(dx, offset.y() + NOTATION_SCREEN_PADDING);
+                pan(dx, offset.y() + NOTATION_SCREEN_PADDING);
             }
         } else {
-            m_view->moveCanvasVertical(viewSize.height() * direction * SCROLL_STEP / scale);
+            pan(0, viewSize.height() * direction * SCROLL_STEP / scale);
         }
     }
 }
@@ -381,15 +463,17 @@ void NotationViewController::movePage(int direction)
         moveScreen(direction);
         return;
     }
-    Page* page = notation->elements()->msScore()->pages().back();
+    const auto& pages = notation->elements()->msScore()->pages();
+    if (pages.empty()) { return; }
+    Page* page = pages.back();
     if (configuration()->canvasOrientation().val == muse::Orientation::Vertical) {
         double offset = std::min((page->height() + NOTATION_SCREEN_PADDING) * direction,
                                  m_view->toLogical(PointF()).y() + NOTATION_SCREEN_PADDING);
-        m_view->moveCanvasVertical(offset);
+        pan(0, offset);
     } else {
         double offset = std::min((page->width() + NOTATION_SCREEN_PADDING) * direction,
                                  m_view->toLogical(PointF()).x() + NOTATION_SCREEN_PADDING);
-        m_view->moveCanvasHorizontal(offset);
+        pan(offset, 0);
     }
 }
 
@@ -416,7 +500,7 @@ void NotationViewController::previousPage()
 void NotationViewController::startOfScore()
 {
     PointF offset = m_view->toLogical(PointF());
-    m_view->moveCanvas(offset.x() + NOTATION_SCREEN_PADDING, offset.y() + NOTATION_SCREEN_PADDING);
+    pan(offset.x() + NOTATION_SCREEN_PADDING, offset.y() + NOTATION_SCREEN_PADDING);
 }
 
 void NotationViewController::endOfScore()
@@ -427,13 +511,14 @@ void NotationViewController::endOfScore()
     }
     const SizeF viewSize = m_view->viewSize();
     MeasureBase* lastMeasure = notation->elements()->msScore()->lastMeasureMM();
+    if (!lastMeasure) { return; }
     RectF lmRect = lastMeasure->canvasBoundingRect();
     double scale = m_view->currentScaling();
     double desiredX = std::max(-NOTATION_SCREEN_PADDING, lmRect.right() + NOTATION_SCREEN_PADDING - viewSize.width() / scale);
     double desiredY = std::max(-NOTATION_SCREEN_PADDING, lmRect.bottom()
                                + lastMeasure->score()->style().styleD(Sid::spatium) * 5 - viewSize.height() / scale);
     PointF offset = m_view->toLogical(PointF());
-    m_view->moveCanvas(offset.x() - desiredX, offset.y() - desiredY);
+    pan(offset.x() - desiredX, offset.y() - desiredY);
 }
 
 ElementType NotationViewController::selectionType() const

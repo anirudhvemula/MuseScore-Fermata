@@ -138,10 +138,6 @@ void NotationViewBase::setNotation(INotationPtr notation)
     if (m_notation) {
         subscribeToNotation();
 
-        if (viewport().isValid() && !m_notation->viewState()->isMatrixInited()) {
-            initZoomAndCanvasPosition();
-        }
-
         if (publishMode()) {
             m_notation->painting()->setViewMode(ViewMode::PAGE);
         } else {
@@ -154,8 +150,15 @@ void NotationViewBase::setNotation(INotationPtr notation)
             });
         }
 
-        // The view mode changes the layout, and the subscriptions below that keep the content up to date are not installed yet
+        // Fit the systems after restoring the score's page or continuous layout.
         updateContent();
+        if (viewport().isValid()) {
+            if (!m_notation->viewState()->isMatrixInited()) {
+                initZoomAndCanvasPosition();
+            } else if (m_viewController && m_syncMatrixWithViewState && isInstrumentFit(m_notation->viewState()->zoomType().val)) {
+                m_viewController->updateZoomAfterSizeChange();
+            }
+        }
     }
 
     updatePreviousScrollPositions();
@@ -655,7 +658,9 @@ void NotationViewBase::scrollHorizontal(double position)
     }
 
     double dx = m_transform.horizontalScrollableSize() * scrollStep;
-    moveCanvasHorizontal(-dx);
+    if (moveCanvas(-dx, 0) && m_notation) {
+        m_notation->viewState()->cancelInstrumentFit();
+    }
 }
 
 void NotationViewBase::scrollVertical(double position)
@@ -668,7 +673,9 @@ void NotationViewBase::scrollVertical(double position)
     }
 
     double dy = m_transform.verticalScrollableSize() * scrollStep;
-    moveCanvasVertical(-dy);
+    if (moveCanvas(0, -dy) && m_notation) {
+        m_notation->viewState()->cancelInstrumentFit();
+    }
 }
 
 void NotationViewBase::updatePreviousScrollPositions()

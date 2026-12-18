@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "frequency": 440,
+  "gain": 0.25,
+  "sampleRate": 48000,
+  "harmonics": [
+    { "amplitude": 1, "phase": 0, "enabled": true }
+  ]
+}

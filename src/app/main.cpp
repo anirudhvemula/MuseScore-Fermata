@@ -23,6 +23,7 @@
 #include <csignal>
 
 #include <QApplication>
+#include <QIcon>
 #include <QStyleHints>
 #include <QQuickWindow>
 #include <QSslSocket>
@@ -134,7 +135,7 @@ int main(int argc, char** argv)
 #ifndef MUSE_APP_INSTALL_SUFFIX
 #define MUSE_APP_INSTALL_SUFFIX ""
 #endif
-    QGuiApplication::setDesktopFileName("org.musescore.MuseScore" MUSE_APP_INSTALL_SUFFIX);
+    QGuiApplication::setDesktopFileName("org.musescore.MuseScoreFermata" MUSE_APP_INSTALL_SUFFIX);
 #endif
 
     using namespace muse;
@@ -179,6 +180,11 @@ int main(int argc, char** argv)
     std::shared_ptr<MuseScoreCmdOptions> opt = std::make_shared<MuseScoreCmdOptions>();
     opt->runMode = IApplication::RunMode::GuiApp;
 #endif
+
+    if (qobject_cast<QGuiApplication*>(qapp)) {
+        QGuiApplication::setApplicationDisplayName(MUSE_APP_NAME_HUMAN_READABLE);
+        QGuiApplication::setWindowIcon(QIcon(":/resources/appIcon.png"));
+    }
 
     // ====================================================
     // Setup application

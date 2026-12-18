@@ -29,8 +29,15 @@ enum class ZoomType : unsigned char {
     Percentage,
     PageWidth,
     WholePage,
-    TwoPages
+    TwoPages,
+    SmartFit,
+    FitAllInstruments
 };
+
+inline bool isInstrumentFit(ZoomType type)
+{
+    return type == ZoomType::SmartFit || type == ZoomType::FitAllInstruments;
+}
 
 inline muse::TranslatableString zoomTypeTitle(ZoomType type)
 {
@@ -39,6 +46,8 @@ inline muse::TranslatableString zoomTypeTitle(ZoomType type)
     case ZoomType::PageWidth: return muse::TranslatableString("notation", "Page width");
     case ZoomType::WholePage: return muse::TranslatableString("notation", "Whole page");
     case ZoomType::TwoPages: return muse::TranslatableString("notation", "Two pages");
+    case ZoomType::SmartFit: return muse::TranslatableString("notation", "Smart Fit");
+    case ZoomType::FitAllInstruments: return muse::TranslatableString("notation", "Fit All Instruments");
     }
 
     return {};

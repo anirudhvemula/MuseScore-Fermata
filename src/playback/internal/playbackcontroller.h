@@ -70,6 +70,7 @@ public:
 
     muse::audio::secs_t playbackPosition() const override;
     muse::async::Channel<muse::audio::secs_t> playbackPositionChanged() const override;
+    muse::async::Channel<muse::audio::secs_t> playbackSeeked() const override;
     // --------------
 
     // IPlaybackController
@@ -270,6 +271,7 @@ private:
     muse::async::Channel<bool> m_isPlayAllowedChanged;
     muse::async::Channel<bool> m_isPlayingChanged;
     muse::async::Channel<muse::audio::secs_t> m_playbackPositionChanged;
+    muse::async::Channel<muse::audio::secs_t> m_playbackSeeked;
     muse::async::Channel<bool> m_loopEnabledChanged;
     muse::async::Notification m_totalPlayTimeChanged;
     muse::async::Notification m_currentTempoChanged;

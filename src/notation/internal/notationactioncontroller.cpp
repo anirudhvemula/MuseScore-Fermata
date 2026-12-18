@@ -311,6 +311,8 @@ void NotationActionController::init()
     registerViewCommand(ZOOM_OUT_COMMAND, &ViewController::zoomOut);
     registerViewCommand(ZOOM_TO_PAGE_WIDTH_COMMAND, &ViewController::zoomToPageWidth);
     registerViewCommand(ZOOM_TO_WHOLE_PAGE_COMMAND, &ViewController::zoomToWholePage);
+    registerViewCommand(SMART_FIT_COMMAND, &ViewController::fitInstruments, false);
+    registerViewCommand(FIT_ALL_INSTRUMENTS_COMMAND, &ViewController::fitInstruments, true);
     registerViewCommand(ZOOM_TO_TWO_PAGES_COMMAND, &ViewController::zoomToTwoPages);
     registerViewCommand(ZOOM_TO_100_COMMAND, &ViewController::setZoom, 100);
     registerCommandWithParams(ZOOM_TO_PERCENT_COMMAND, &Controller::zoomToPercent);

@@ -1106,6 +1106,10 @@ TEST_F(OpenProjectScenarioTests, OpenProject_HasAnAutosave_LoadsItAndKeepsTheOri
 
     //! [THEN] The autosave is what gets read, but the score keeps pointing at the real file
     //! and is marked unsaved, so the user is not fooled into thinking it is on disk
+    ProjectMeta original;
+    original.mscVersion = 470;
+    ON_CALL(*m_mscMetaReader, readMeta(io::path_t("score.mscz"))).WillByDefault(Return(RetVal<ProjectMeta>::make_ok(original)));
+    EXPECT_CALL(*m_project, requireFormatUpgrade()).Times(1);
     EXPECT_CALL(*m_project, load(io::path_t("score.mscz,"), _, _)).Times(1);
     EXPECT_CALL(*m_project, setPath(io::path_t("score.mscz"))).Times(1);
     EXPECT_CALL(*m_project, markAsUnsaved()).Times(1);

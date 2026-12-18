@@ -20,6 +20,9 @@
 
 #ifdef MUSE_MODULE_AUDIO
 #include "framework/audio/main/audiomodule.h"
+#ifdef FERMATA_AUDIO_CAPTURE
+#include "fermata/fermataaudiomodule.h"
+#endif
 #else
 #include "framework/stubs/audio/audiostubmodule.h"
 #endif
@@ -321,7 +324,11 @@ std::shared_ptr<muse::IApplication> AppFactory::newGuiApp(const std::shared_ptr<
     app->addModule(new muse::actions::ActionsModule());
     app->addModule(new muse::rcommand::RCommandModule());
     app->addModule(new muse::rcontrol::RControlModule());
+#ifdef FERMATA_AUDIO_CAPTURE
+    app->addModule(new mu::fermata::FermataAudioModule());
+#else
     app->addModule(new muse::audio::AudioModule());
+#endif
 #ifdef MUSE_MODULE_AUDIOPLUGINS
     app->addModule(new muse::audioplugins::AudioPluginsModule());
 #endif

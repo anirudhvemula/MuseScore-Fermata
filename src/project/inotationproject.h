@@ -64,6 +64,8 @@ public:
     virtual void markAsNewlyCreated() = 0;
 
     virtual bool isImported() const = 0;
+    virtual bool needsFormatUpgrade() const = 0;
+    virtual void requireFormatUpgrade() = 0;
 
     virtual void markAsUnsaved() = 0;
 

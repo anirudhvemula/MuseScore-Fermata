@@ -48,6 +48,7 @@ if (OS_IS_WIN)
     endif()
 
 elseif(OS_IS_LIN)
+    set(EXECUTABLE_NAME mscore-fermata)
 
     # add ssl support on local linux machine
     # set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L /usr/local/lib -lcrypto -lssl")
@@ -79,6 +80,7 @@ elseif(OS_IS_WASM)
     set(EXECUTABLE_NAME MuseScoreStudio)
 
 elseif(OS_IS_FBSD)
+    set(EXECUTABLE_NAME "mscore-fermata${MUSE_APP_INSTALL_SUFFIX}")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L /usr/local/lib -lasound -lpthread")
 
     set(CMAKE_INSTALL_RPATH "${QT_INSTALL_LIBS}")
@@ -243,6 +245,11 @@ qt_add_executable(MuseScoreStudio
 ###########################################
 
 set_target_properties(MuseScoreStudio PROPERTIES OUTPUT_NAME ${EXECUTABLE_NAME})
+if (MUSE_MODULE_AUDIO AND MUE_BUILD_APPSHELL_QML AND NOT OS_IS_WASM)
+    target_sources(MuseScoreStudio PRIVATE ../fermata/fermataaudiomodule.cpp)
+    target_link_libraries(MuseScoreStudio PRIVATE fermata_core muse_audio_engine)
+    target_compile_definitions(MuseScoreStudio PRIVATE FERMATA_AUDIO_CAPTURE)
+endif()
 
 if (MUSE_ENABLE_UNIT_TESTS_CODE_COVERAGE)
     set(COVERAGE_FLAGS -fprofile-arcs -ftest-coverage --coverage)
@@ -252,8 +259,11 @@ if (MUSE_ENABLE_UNIT_TESTS_CODE_COVERAGE)
 endif()
 
 if (OS_IS_MAC)
-    include(${PROJECT_SOURCE_DIR}/share/icons/SetupIconComposerIcon.cmake)
-    target_setup_iconcomposer_icon(MuseScoreStudio "${PROJECT_SOURCE_DIR}/share/icons/AppIcon/AppIcon.icon")
+    set(FERMATA_ICON "${PROJECT_SOURCE_DIR}/share/icons/FermataAppIcon.icns")
+    set_source_files_properties("${FERMATA_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(MuseScoreStudio PRIVATE "${FERMATA_ICON}")
+    set(MACOSX_BUNDLE_ICON_FILE FermataAppIcon.icns)
+    set_target_properties(MuseScoreStudio PROPERTIES MACOSX_BUNDLE_ICON_FILE FermataAppIcon.icns)
 
     set_target_properties(MuseScoreStudio PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/buildscripts/packaging/macOS/Info.plist.in
@@ -375,18 +385,9 @@ if (OS_IS_WIN)
 ###########################################
 # Linux
 ###########################################
-elseif(OS_IS_LIN)
-    # Install mscore executable (package maintainers may add "MuseScore" and/or "musescore" aliases that symlink to mscore)
-    install(CODE "message(STATUS \"Creating symlink \$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/musescore${MUSE_APP_INSTALL_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/mscore${MUSE_APP_INSTALL_SUFFIX}\")
-                  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink \"${CMAKE_INSTALL_PREFIX}/bin/mscore${MUSE_APP_INSTALL_SUFFIX}\" \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/musescore${MUSE_APP_INSTALL_SUFFIX}\")")
-
-###########################################
-# FreeBSD
-###########################################
-elseif(OS_IS_FBSD)
-    # Install mscore executable (package maintainers may add "MuseScore" and/or "musescore" aliases that symlink to mscore)
-    install(CODE "message(STATUS \"Creating symlink \$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/musescore${MUSE_APP_INSTALL_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/mscore${MUSE_APP_INSTALL_SUFFIX}\")
-                  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink \"${CMAKE_INSTALL_PREFIX}/bin/mscore${MUSE_APP_INSTALL_SUFFIX}\" \"${CMAKE_INSTALL_PREFIX}/bin/musescore${MUSE_APP_INSTALL_SUFFIX}\")")
+elseif(OS_IS_LIN OR OS_IS_FBSD)
+    # A relative link also works when packaging into a staging directory.
+    install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink \"${EXECUTABLE_NAME}\" \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/musescore-fermata${MUSE_APP_INSTALL_SUFFIX}\")")
 
 ###########################################
 # macOS

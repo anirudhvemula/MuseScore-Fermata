@@ -345,7 +345,7 @@ TEST_F(NotationSceneInputControllerTests, WheelEvent_ScrollVertical)
 TEST_F(NotationSceneInputControllerTests, WheelEvent_ScrollHorizontal)
 {
     //! [THEN] Should be called horizontal scroll with value 120
-    EXPECT_CALL(m_view, moveCanvasHorizontal(120))
+    EXPECT_CALL(m_view, moveCanvas(120, 0))
     .Times(1);
 
     //! [WHEN] User scrolled mouse wheel

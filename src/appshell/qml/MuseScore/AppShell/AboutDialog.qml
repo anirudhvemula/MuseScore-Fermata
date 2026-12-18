@@ -31,7 +31,7 @@ import MuseScore.AppShell
 StyledDialogView {
     id: root
 
-    title: qsTrc("appshell/about", "About MuseScore Studio")
+    title: qsTrc("appshell/about", "About MuseScore Fermata")
 
     contentHeight: content.implicitHeight
     contentWidth: 400
@@ -52,7 +52,8 @@ StyledDialogView {
             id: logo
             Layout.alignment: Qt.AlignHCenter
 
-            source: "resources/mu_logo.svg"
+            source: "qrc:/resources/appIcon.png"
+            fillMode: Image.PreserveAspectFit
             sourceSize: Qt.size(100, 100)
 
             MouseArea {

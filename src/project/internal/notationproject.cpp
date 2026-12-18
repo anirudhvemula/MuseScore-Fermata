@@ -22,6 +22,9 @@
 
 #include "notationproject.h"
 
+#include <QFileInfo>
+#include "fermata/atomicexport.h"
+
 #include <memory>
 
 #include <QBuffer>
@@ -125,6 +128,7 @@ Ret NotationProject::load(const muse::io::path_t& path, const OpenParams& openPa
     LOGD() << "try load: " << path << ", format: " << format;
 
     setupProject();
+    m_needsFormatUpgrade = false;
     setPath(path);
 
     if (!isMuseScoreFile(format)) {
@@ -142,7 +146,10 @@ Ret NotationProject::load(const muse::io::path_t& path, const OpenParams& openPa
         return ret;
     }
 
-    bool treatAsImported = (m_masterNotation->mscVersion() < 400 && !isCloudProject()) || format == MSCZ_BACKUP;
+    const int version = m_masterNotation->mscVersion();
+    const bool treatAsImported = (version < 400 && !isCloudProject()) || format == MSCZ_BACKUP;
+    // Autosave and Save a Copy can update the in-memory version without replacing the source.
+    m_needsFormatUpgrade = version >= 400 && version < 500 && !treatAsImported && !isCloudProject();
 
     listenIfNeedSaveChanges();
     setNeedSave(treatAsImported);
@@ -418,6 +425,7 @@ Ret NotationProject::loadTemplate(const ProjectCreateOptions& projectOptions)
 
         setNeedSave(false);
         m_isNewlyCreated = true;
+        m_needsFormatUpgrade = false;
     }
 
     return ret;
@@ -523,6 +531,13 @@ Ret NotationProject::save(const muse::io::path_t& path, SaveMode saveMode, bool 
         }
 
         std::string suffix = io::suffix(savePath);
+        if (saveMode != SaveMode::SaveCopy && !suffix.empty() && !isMuseScoreFile(suffix)) {
+            return make_ret(Ret::Code::NotSupported);
+        }
+        if (m_needsFormatUpgrade && saveMode != SaveMode::SaveAs
+            && (savePath == m_path || QFileInfo(savePath.toQString()) == QFileInfo(m_path.toQString()))) {
+            return make_ret(Ret::Code::NotSupported);
+        }
 
         // Whether a backup file will be created depends on both the caller's and user's will
         bool shouldCreateBackup = createBackup && configuration()->createBackupBeforeSaving();
@@ -1019,6 +1034,11 @@ Ret NotationProject::exportProject(const muse::io::path_t& path, const std::stri
         return false;
     }
 
+    if (suffix == "rb") {
+        return mu::fermata::writeScriptAtomically(path, [&](IODevice& device) {
+            return writer->writeSync(m_masterNotation->notation(), device);
+        });
+    }
     Ret ret = writer->writeSync(m_masterNotation->notation(), outBuf);
     if (!ret) {
         return ret;
@@ -1121,6 +1141,7 @@ void NotationProject::markAsSaved(const muse::io::path_t& path)
 
     //! NOTE: order is important
     m_isNewlyCreated = false;
+    m_needsFormatUpgrade = false;
 
     setNeedSave(false);
 

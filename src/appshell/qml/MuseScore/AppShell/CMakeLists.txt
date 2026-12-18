@@ -32,8 +32,8 @@ qt_add_qml_module(appshell_qml
         fermataplot.h
         fermataviewmodel.cpp
         fermataviewmodel.h
-        ../../../../fermata/audioanalysis.cpp
-        ../../../../fermata/audioanalysis.h
+        fouriermodel.cpp
+        fouriermodel.h
         DevTools/Settings/settingslistmodel.cpp
         DevTools/Settings/settingslistmodel.h
         FirstLaunchSetup/firstlaunchsetupmodel.cpp
@@ -80,6 +80,9 @@ qt_add_qml_module(appshell_qml
         NotationPage/NotationPage.qml
         NotationPage/FermataPanel.qml
         NotationPage/FermataChoiceMenu.qml
+        NotationPage/FourierStudio.qml
+        NotationPage/InstrumentFingerboard.qml
+        NotationPage/SonicPiCode.qml
         NotationReviewPage/NotationReviewPage.qml
         NotationReviewPage/ReviewNotationView.qml
         platform/AppButtonBackground.qml
@@ -151,7 +154,7 @@ endif(NOT OS_IS_MAC)
 
 fixup_qml_module_dependencies(appshell_qml)
 
-target_link_libraries(appshell_qml PRIVATE muse::uicomponents_qml muse_audio_common playback notation)
+target_link_libraries(appshell_qml PRIVATE muse::uicomponents_qml playback notation fermata_core)
 
 # Not adding this to the QML module because it isn't really part of the QML code
 qt_add_resources(appshell_qml appshell_qml_resources

@@ -24,6 +24,7 @@
 #include <cmath>
 
 #include "notationviewcontroller.h"
+#include "../inotationviewstate.h"
 
 #include "log.h"
 
@@ -52,6 +53,15 @@ void NotationViewInputController::init()
 
 void NotationViewInputController::deinit()
 {
+}
+
+static void cancelInstrumentFitOnPan(INotationView* view)
+{
+    const auto notation = view->notation();
+    const auto state = notation ? notation->viewState() : nullptr;
+    if (state) {
+        state->cancelInstrumentFit();
+    }
 }
 
 void NotationViewInputController::wheelEvent(const WheelEvent& event)
@@ -89,10 +99,11 @@ void NotationViewInputController::wheelEvent(const WheelEvent& event)
     } else {
         const double correction = 1.0 / m_view->currentScaling();
         if (keyState & notation::ShiftModifier) {
-            const int distance = std::sqrt(dx * dx + dy * dy) * (dy > -dx ? 1 : -1);
-            m_view->moveCanvasHorizontal(distance * correction);
-        } else {
-            m_view->moveCanvas(dx * correction, dy * correction);
+            dx = std::hypot(dx, dy) * (dy > -dx ? 1 : -1);
+            dy = 0;
+        }
+        if ((dx != 0 || dy != 0) && m_view->moveCanvas(dx * correction, dy * correction)) {
+            cancelInstrumentFitOnPan(m_view);
         }
     }
 }
@@ -137,7 +148,9 @@ void NotationViewInputController::mouseReleaseEvent(const PointerEvent&)
 void NotationViewInputController::dragCanvas(const PointF& logicalBeginPoint, const PointF& currentViewPos)
 {
     const PointF logicalDelta = m_view->toLogical(currentViewPos) - logicalBeginPoint;
-    m_view->moveCanvas(logicalDelta.x(), logicalDelta.y());
+    if (m_view->moveCanvas(logicalDelta.x(), logicalDelta.y())) {
+        cancelInstrumentFitOnPan(m_view);
+    }
     m_isCanvasDragged = true;
 }
 

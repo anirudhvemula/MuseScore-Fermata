@@ -7,10 +7,10 @@ endif()
 include(InstallRequiredSystemLibraries)
 
 set(CPACK_PACKAGE_NAME ${MUSE_APP_NAME_MACHINE_READABLE})
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "MuseScore is a full featured WYSIWYG score editor")
-set(CPACK_PACKAGE_VENDOR "MuseScore Limited")
-set(CPACK_PACKAGE_CONTACT "https://musescore.org")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://musescore.org")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "MuseScore Fermata music notation and visualization")
+set(CPACK_PACKAGE_VENDOR "MuseScore Fermata contributors")
+set(CPACK_PACKAGE_CONTACT "https://github.com/anirudhvemula/MuseScore-Fermata")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/anirudhvemula/MuseScore-Fermata")
 
 set(CPACK_PACKAGE_VERSION_MAJOR "${MUSE_APP_VERSION_MAJOR}")
 set(CPACK_PACKAGE_VERSION_MINOR "${MUSE_APP_VERSION_MINOR}")
@@ -50,7 +50,9 @@ set(CPACK_CREATE_DESKTOP_LINKS "${MUSESCORE_EXECUTABLE_NAME}" "${MUSE_APP_NAME_H
 set(CPACK_GENERATOR "WIX")
 
 file(TO_CMAKE_PATH $ENV{PROGRAMFILES} PROGRAMFILES)
-set(CPACK_WIX_ROOT "${PROGRAMFILES}/WiX Toolset v3.11")
+if(NOT CPACK_WIX_ROOT)
+    set(CPACK_WIX_ROOT "${PROGRAMFILES}/WiX Toolset v3.14")
+endif()
 if(ARCH_IS_AARCH64)
     set(CPACK_WIX_ARCHITECTURE "arm64")
 endif()
@@ -59,19 +61,19 @@ endif()
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/buildscripts/packaging/Windows/Installer" ${CMAKE_MODULE_PATH})
 
 if(NOT CPACK_WIX_PRODUCT_GUID)
-    set(CPACK_WIX_PRODUCT_GUID "00000000-0000-0000-0000-000000000000")
+    set(CPACK_WIX_PRODUCT_GUID "*")
 endif()
 
 message(STATUS "[SetupWindowsPackaging.cmake] CPACK_WIX_PRODUCT_GUID: ${CPACK_WIX_PRODUCT_GUID}")
 
 if(NOT CPACK_WIX_UPGRADE_GUID)
-    set(CPACK_WIX_UPGRADE_GUID "11111111-1111-1111-1111-111111111111")
+    set(CPACK_WIX_UPGRADE_GUID "7A284F3D-615D-4B73-9AB4-59D046C6E2F1")
 endif()
 
 message(STATUS "[SetupWindowsPackaging.cmake] CPACK_WIX_UPGRADE_GUID: ${CPACK_WIX_UPGRADE_GUID}")
 
 set(CPACK_WIX_LICENSE_RTF "${PROJECT_SOURCE_DIR}/buildscripts/packaging/Windows/Installer/LICENSE.rtf")
-set(CPACK_WIX_PRODUCT_ICON "${PROJECT_SOURCE_DIR}/share/icons/AppIcon/MS4_AppIcon.ico")
+set(CPACK_WIX_PRODUCT_ICON "${PROJECT_SOURCE_DIR}/share/icons/FermataAppIcon.ico")
 set(CPACK_WIX_UI_BANNER "${PROJECT_SOURCE_DIR}/buildscripts/packaging/Windows/Installer/installer_banner_wix.png")
 set(CPACK_WIX_UI_DIALOG "${PROJECT_SOURCE_DIR}/buildscripts/packaging/Windows/Installer/installer_background_wix.png")
 set(CPACK_WIX_PROGRAM_MENU_FOLDER "${MUSE_APP_NAME_HUMAN_READABLE} ${MUSE_APP_VERSION_MAJOR}")

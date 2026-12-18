@@ -113,9 +113,8 @@ void StartupScenario::runOnSplashScreen()
         return;
     }
 
-    if (appUpdateScenario() && appUpdateScenario()->needCheckForUpdate()) {
-        appUpdateScenario()->checkForUpdate(/*manual*/ false);
-    }
+    // Fermata is distributed independently. Never offer the upstream
+    // desktop installer as an automatic upgrade of this application.
 
     if (museSoundsUpdateScenario() && museSoundsUpdateScenario()->needCheckForUpdate()) {
         museSoundsUpdateScenario()->checkForUpdate(/*manual*/ false);

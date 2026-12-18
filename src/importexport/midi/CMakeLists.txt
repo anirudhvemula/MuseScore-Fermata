@@ -37,11 +37,14 @@ target_sources(iex_midi PRIVATE
     internal/notationmidireader.h
     internal/notationmidiwriter.cpp
     internal/notationmidiwriter.h
+    internal/sonicpiwriter.cpp
+    internal/sonicpiwriter.h
 )
 
 add_subdirectory(thirdparty/beatroot)
 
 target_link_libraries(iex_midi PRIVATE
+    fermata_core
     beatroot
     engraving
     Qt::Core5Compat

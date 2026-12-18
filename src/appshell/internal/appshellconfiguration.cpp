@@ -74,6 +74,7 @@ void AppShellConfiguration::init()
     settings()->setDefaultValue(fermata::key("horizontal"), Val(0.7));
     settings()->setDefaultValue(fermata::key("leftVertical"), Val(0.55));
     settings()->setDefaultValue(fermata::key("rightVertical"), Val(0.5));
+    settings()->setDefaultValue(fermata::key("scoreSplitRatio"), Val(0.5));
     settings()->setDefaultValue(fermata::key("instrument"), Val(true));
     settings()->setDefaultValue(fermata::key("waveform"), Val(true));
     settings()->setDefaultValue(fermata::key("spectrum"), Val(true));

@@ -20,6 +20,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <QTemporaryDir>
+#include <QFile>
 #include <gmock/gmock.h>
 
 #include <map>
@@ -426,6 +428,24 @@ TEST_F(ExportProjectScenarioTests, ExportScores_NoWriterForSuffix_WritesNothing)
 }
 
 // ─── Where the files go ──────────────────────────────────────────────────────
+
+TEST_F(ExportProjectScenarioTests, RejectedRubyExportPreservesExistingScript)
+{
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    QFile file(dir.filePath("previous.rb"));
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    const QByteArray sentinel("play 64\n");
+    ASSERT_EQ(file.write(sentinel), sentinel.size());
+    file.close();
+
+    givenWritingFailsWith(make_ret(Ret::Code::NotSupported));
+    givenRetryQuestionAnsweredWith(IInteractive::Button::Abort);
+    EXPECT_CALL(*m_fileSystem, remove(_, _)).Times(0);
+    EXPECT_FALSE(exportScores({ m_main->notation }, io::path_t(file.fileName())));
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    EXPECT_EQ(file.readAll(), sentinel);
+}
 
 TEST_F(ExportProjectScenarioTests, PerPart_OneScore_WritesExactlyWhereTheUserSaid)
 {

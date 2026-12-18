@@ -12,7 +12,7 @@ endif()
 if(MUSE_APP_UNSTABLE)
     # Use short name to avoid truncation by GNOME launcher. Save room for
     # a suffix in case multiple dev/nightly builds are installed.
-    set(DESKTOP_LAUNCHER_NAME "MU ${MUSE_APP_VERSION_MAJ_MIN}") # Muse X.Y
+    set(DESKTOP_LAUNCHER_NAME "Fermata ${MUSE_APP_VERSION_MAJ_MIN}") # Muse X.Y
 else(MUSE_APP_UNSTABLE)
     # Use full name for stable releases
     set(DESKTOP_LAUNCHER_NAME "${MUSE_APP_NAME_HUMAN_READABLE} ${MUSE_APP_VERSION_MAJ_MIN}") # Muse X.Y
@@ -68,8 +68,8 @@ else()
 endif()
 
 # Install desktop file (perform variable substitution first)
-configure_file(${CMAKE_CURRENT_LIST_DIR}/org.musescore.MuseScore.desktop.in org.musescore.MuseScore${MUSE_APP_INSTALL_SUFFIX}.desktop)
-install(FILES ${PROJECT_BINARY_DIR}/org.musescore.MuseScore${MUSE_APP_INSTALL_SUFFIX}.desktop DESTINATION share/applications)
+configure_file(${CMAKE_CURRENT_LIST_DIR}/org.musescore.MuseScore.desktop.in org.musescore.MuseScoreFermata${MUSE_APP_INSTALL_SUFFIX}.desktop)
+install(FILES ${PROJECT_BINARY_DIR}/org.musescore.MuseScoreFermata${MUSE_APP_INSTALL_SUFFIX}.desktop DESTINATION share/applications)
 
 # Install appdata file (perform variable substitution first)
 if("${MUSE_APP_INSTALL_SUFFIX}" MATCHES "-")
@@ -80,18 +80,18 @@ if("${MUSE_APP_INSTALL_SUFFIX}" MATCHES "-")
     )
 endif("${MUSE_APP_INSTALL_SUFFIX}" MATCHES "-")
 
-configure_file(${CMAKE_CURRENT_LIST_DIR}/org.musescore.MuseScore.appdata.xml.in org.musescore.MuseScore${MUSE_APP_INSTALL_SUFFIX}.appdata.xml)
-install(FILES ${PROJECT_BINARY_DIR}/org.musescore.MuseScore${MUSE_APP_INSTALL_SUFFIX}.appdata.xml DESTINATION share/metainfo)
+configure_file(${CMAKE_CURRENT_LIST_DIR}/org.musescore.MuseScore.appdata.xml.in org.musescore.MuseScoreFermata${MUSE_APP_INSTALL_SUFFIX}.appdata.xml)
+install(FILES ${PROJECT_BINARY_DIR}/org.musescore.MuseScoreFermata${MUSE_APP_INSTALL_SUFFIX}.appdata.xml DESTINATION share/metainfo)
 
 # Substitute variables within man pages
-set(MAN_NAME mscore)
-set(MAN_ALIAS musescore)
+set(MAN_NAME mscore-fermata)
+set(MAN_ALIAS musescore-fermata)
 set(MAN_EXTENSION .1)
 set(MAN_FULL_NAME ${MAN_NAME}${MUSE_APP_INSTALL_SUFFIX}${MAN_EXTENSION})
 set(MAN_FULL_ALIAS ${MAN_ALIAS}${MUSE_APP_INSTALL_SUFFIX}${MAN_EXTENSION})
-set(MAN_TARGET ${CMAKE_CURRENT_LIST_DIR}/${MAN_NAME}${MAN_EXTENSION}.in)
+set(MAN_TARGET ${CMAKE_CURRENT_LIST_DIR}/mscore${MAN_EXTENSION}.in)
 set(MAN_BUILD ${PROJECT_BINARY_DIR}/${MAN_FULL_NAME})
-string(TOUPPER "mscore${MUSE_APP_INSTALL_SUFFIX}" MAN_MSCORE_UPPER) # Command name shown in uppercase in man pages by convention
+string(TOUPPER "mscore-fermata${MUSE_APP_INSTALL_SUFFIX}" MAN_MSCORE_UPPER) # Command name shown in uppercase in man pages by convention
 configure_file(${MAN_TARGET} ${MAN_BUILD})
 
 # Compress man pages if gzip is installed (don't on OpenBSD)
@@ -137,7 +137,7 @@ install(CODE "message(STATUS \"Creating symlink \$ENV{DESTDIR}${CMAKE_INSTALL_PR
         COMPONENT doc)
 
 # Add .MSCZ, .MSCX and .MSCS to MIME database (informs system that filetypes .MSCZ, .MSCX and .MSCS are MuseScore files)
-configure_file(${CMAKE_CURRENT_LIST_DIR}/musescore.xml.in musescore${MUSE_APP_INSTALL_SUFFIX}.xml)
-install(FILES ${PROJECT_BINARY_DIR}/musescore${MUSE_APP_INSTALL_SUFFIX}.xml DESTINATION share/mime/packages COMPONENT doc)
+configure_file(${CMAKE_CURRENT_LIST_DIR}/musescore.xml.in musescore-fermata${MUSE_APP_INSTALL_SUFFIX}.xml)
+install(FILES ${PROJECT_BINARY_DIR}/musescore-fermata${MUSE_APP_INSTALL_SUFFIX}.xml DESTINATION share/mime/packages COMPONENT doc)
 
 # Note: Must now run "update-mime-database" to apply changes.

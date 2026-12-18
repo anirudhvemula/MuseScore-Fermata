@@ -61,6 +61,7 @@ public:
     void zoomToPageWidth() override;
     void zoomToWholePage() override;
     void zoomToTwoPages() override;
+    void fitInstruments(bool fitAll) override;
     void setZoom(int zoomPercentage) override;
 
     void setViewMode(ViewMode viewMode) override;
@@ -82,6 +83,7 @@ private:
     void doZoomToPageWidth();
     void doZoomToWholePage();
     void doZoomToTwoPages();
+    bool applyInstrumentFit(bool fitAll, bool opening);
     size_t currentZoomIndex() const;
     int currentZoomPercentage() const;
     muse::PointF findZoomFocusPoint() const;
@@ -90,6 +92,7 @@ private:
     int zoomPercentageFromScaling(double scaling) const;
     void setScaling(double scaling, const muse::PointF& pos = muse::PointF(), bool overrideZoomType = true);
 
+    void pan(double dx, double dy);
     void moveScreen(int direction);
     void movePage(int direction);
 

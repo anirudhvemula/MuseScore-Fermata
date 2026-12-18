@@ -160,7 +160,7 @@ Promise<Ret> SaveProjectScenario::saveProject(const muse::io::path_t& path)
 
 Promise<Ret> SaveProjectScenario::saveProject(SaveMode saveMode, SaveLocationType saveLocationType, bool force)
 {
-    return runIfNotBusy(BusyStatus::Saving, [this, saveMode, saveLocationType, force]() -> Promise<Ret> {
+    return runIfNotBusy(BusyStatus::Saving, [this, saveMode, saveLocationType, force]() mutable -> Promise<Ret> {
         INotationProjectPtr project = currentNotationProject();
         if (!project) {
             LOGW() << "no current project";
@@ -169,7 +169,10 @@ Promise<Ret> SaveProjectScenario::saveProject(SaveMode saveMode, SaveLocationTyp
 
         const bool isExistingSave = saveMode == SaveMode::Save && !project->isNewlyCreated();
         const bool wantNewCloudSave = saveLocationType == SaveLocationType::Cloud && !project->isCloudProject();
-        if (isExistingSave && !wantNewCloudSave) {
+        if (isExistingSave && !wantNewCloudSave && project->needsFormatUpgrade()) {
+            saveMode = SaveMode::SaveAs;
+            saveLocationType = SaveLocationType::Local;
+        } else if (isExistingSave && !wantNewCloudSave) {
             // Under these conditions, we can save without asking...
             SaveLocation location;
             if (project->isCloudProject()) {
@@ -338,6 +341,28 @@ Promise<Ret> SaveProjectScenario::saveProjectAt(const muse::io::path_t& path)
 
 Promise<Ret> SaveProjectScenario::saveProjectAt(const SaveLocation& location, SaveMode saveMode, bool force)
 {
+    if (location.isLocal() && saveMode == SaveMode::Save && !location.localPath().empty()) {
+        const std::string suffix = io::suffix(location.localPath());
+        if (!suffix.empty() && !engraving::isMuseScoreFile(suffix)) {
+            return resolvedPromise(make_ret(Ret::Code::NotSupported));
+        }
+        const auto project = currentNotationProject();
+        if (project && project->needsFormatUpgrade()) {
+            // Both explicit-path entry points already hold the saving guard.
+            // Ask within that transaction, without recursively entering it.
+            return askSaveLocation(project, SaveMode::SaveAs, SaveLocationType::Local)
+                   .then<Ret>(this, [this, force](const RetVal<SaveLocation>& response, auto resolve) {
+                if (!response.ret) {
+                    return resolve(response.ret);
+                }
+                saveProjectAt(response.val, SaveMode::SaveAs, force).onResolve(this, [resolve](const Ret& ret) {
+                    (void)resolve(ret);
+                });
+                return Promise<Ret>::dummy_result();
+            });
+        }
+    }
+
     INotationInteractionPtr interaction = currentInteraction();
     if (interaction && interaction->isTextEditingStarted()) {
         interaction->endEditText();
@@ -1504,6 +1529,9 @@ Promise<RetVal<muse::io::path_t> > SaveProjectScenario::askLocalPath(INotationPr
     } else if (saveMode == SaveMode::SaveSelection) {
         //: used to form a filename suggestion, like "originalFile - selection"
         filenameAddition = " - " + muse::trc("project/save", "selection");
+    } else if (project->needsFormatUpgrade()) {
+        dialogTitle = muse::trc("project/save", "Save as MuseScore 5 (incompatible with MuseScore 4)");
+        filenameAddition = " - Fermata 5";
     }
 
     muse::io::path_t defaultPath = configuration()->defaultSavingFilePath(project, filenameAddition);

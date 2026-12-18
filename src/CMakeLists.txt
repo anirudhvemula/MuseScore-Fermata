@@ -31,6 +31,8 @@ endif()
 
 add_subdirectory(engraving)
 
+add_subdirectory(fermata)
+
 add_subdirectory(importexport)
 
 if (MUE_BUILD_PROPERTIESPANEL_MODULE)

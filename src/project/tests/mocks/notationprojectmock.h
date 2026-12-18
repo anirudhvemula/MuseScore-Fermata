@@ -50,6 +50,8 @@ public:
     MOCK_METHOD(bool, isNewlyCreated, (), (const, override));
     MOCK_METHOD(void, markAsNewlyCreated, (), (override));
     MOCK_METHOD(bool, isImported, (), (const, override));
+    MOCK_METHOD(bool, needsFormatUpgrade, (), (const, override));
+    MOCK_METHOD(void, requireFormatUpgrade, (), (override));
     MOCK_METHOD(void, markAsUnsaved, (), (override));
     MOCK_METHOD(bool, isNeedSave, (), (const, override));
     MOCK_METHOD(muse::async::Notification, needSaveChanged, (), (const, override));

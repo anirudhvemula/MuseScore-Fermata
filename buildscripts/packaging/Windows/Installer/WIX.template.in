@@ -4,7 +4,7 @@
 
 <?define ProdName="$(var.MUSE_APP_TITLE_VERSION)"?>
 <?define ShortProdName="$(var.MUSE_APP_TITLE) $(var.CPACK_PACKAGE_VERSION_MAJOR) $(var.MUSE_APP_RELEASE_CHANNEL)"?>
-<?define ExeKey="$(var.ShortProdName).exe"?>
+<?define ExeKey="$(var.MUSESCORE_EXECUTABLE_NAME).exe"?>
 <?define ExeName="$(var.MUSESCORE_EXECUTABLE_NAME).exe"?>
 <?define RegistryRoot="HKMU"?> <!--HKCU / HKLM-->
 
@@ -23,12 +23,9 @@
         Manufacturer="$(var.CPACK_PACKAGE_VENDOR)"
         UpgradeCode="$(var.CPACK_WIX_UPGRADE_GUID)">
 
-        <!-- perMachine (ALLUSERS=1): otherwise the install context follows whoever ran
-             msiexec, and an update installed by the SYSTEM task would register under
-             SYSTEM and vanish from the user's "Installed apps". -->
         <Package InstallerVersion="301" Compressed="yes" InstallScope="perMachine" />
 
-        <Media Id="1" Cabinet="media1.cab" EmbedCab="yes" CompressionLevel="high" />
+        <Media Id="1" Cabinet="media1.cab" EmbedCab="yes" CompressionLevel="medium" />
 
         <MajorUpgrade
             AllowSameVersionUpgrades="yes"
@@ -53,12 +50,12 @@
         <WixVariable Id="WixUIDialogBmp" Value="$(var.CPACK_WIX_UI_DIALOG)" />
         <?endif?>
 
-        <Property Id='ARPHELPLINK'>https://musescore.org</Property>
-        <Property Id='ARPURLINFOABOUT'>https://musescore.org</Property>
+        <Property Id='ARPHELPLINK'>https://github.com/anirudhvemula/MuseScore-Fermata</Property>
+        <Property Id='ARPURLINFOABOUT'>https://github.com/anirudhvemula/MuseScore-Fermata</Property>
         <!-- Properties from CMake -->
         <?include "properties.wxi"?>
 
-        <!-- Add to checkbox to launch program after install ²-->
+        <!-- Offer to launch the application after interactive installation. -->
         <UI>
             <UIRef Id='WixUI_InstallDir' />
             <Publish Dialog="ExitDialog"
@@ -67,41 +64,11 @@
                 Value="LaunchApplication">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
         </UI>
         <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch $(var.ProdName)" />
-        <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-        <Property Id="WixShellExecTarget" Value="[INSTALL_ROOT]bin\$(var.ExeName)" />
+        <Property Id="WixShellExecTarget" Value="[#CM_FP_bin.$(var.ExeName)]" />
         <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
 
-        <!-- Background updates: a scheduled task running as SYSTEM installs the package
-             the application downloads, since an ordinary user cannot write to Program
-             Files. cert-from is this package, so the task accepts only updates signed
-             with the same key, chaining to the same root; upgrade-code and
-             product-version are what it is, so the task accepts only later versions of
-             this same product and nothing else that key ever signed. Failures are
-             ignored - without the task the application falls back to asking the user to
-             run the installer.
-             The trailing "\" doubles the one INSTALL_ROOT ends with, so that
-             CommandLineToArgvW does not read it as an escaped quote. -->
-        <CustomAction Id="SetRegisterUpdateTask" Property="RegisterUpdateTask"
-            Value="&quot;[INSTALL_ROOT]bin\museupdater.exe&quot; --register-task --app-id &quot;$(var.MUSESCORE_EXECUTABLE_NAME)&quot; --app-exe &quot;bin\$(var.ExeName)&quot; --install-dir &quot;[INSTALL_ROOT]\&quot; --package-type msi --install-args &quot;INSTALL_ROOT={install-dir}&quot; --upgrade-code &quot;[UpgradeCode]&quot; --product-version &quot;[ProductVersion]&quot; --cert-from &quot;[OriginalDatabase]&quot;" />
-        <CustomAction Id="RegisterUpdateTask" BinaryKey="WixCA" DllEntry="WixQuietExec"
-            Execute="deferred" Impersonate="no" Return="ignore" />
-
-        <CustomAction Id="SetUnregisterUpdateTask" Property="UnregisterUpdateTask"
-            Value="&quot;[INSTALL_ROOT]bin\museupdater.exe&quot; --unregister-task --app-id &quot;$(var.MUSESCORE_EXECUTABLE_NAME)&quot;" />
-        <CustomAction Id="UnregisterUpdateTask" BinaryKey="WixCA" DllEntry="WixQuietExec"
-            Execute="deferred" Impersonate="no" Return="ignore" />
-
-        <InstallExecuteSequence>
-            <Custom Action="SetRegisterUpdateTask" Before="RegisterUpdateTask">NOT REMOVE</Custom>
-            <Custom Action="RegisterUpdateTask" After="InstallFiles">NOT REMOVE</Custom>
-            <!-- NOT UPGRADINGPRODUCTCODE: on a major upgrade the removal of the previous
-                 version would delete the staged package msiexec is reading from
-                 (1316 -> 1603 -> rollback), and the new version re-registers anyway. -->
-            <Custom Action="SetUnregisterUpdateTask" Before="UnregisterUpdateTask">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
-            <Custom Action="UnregisterUpdateTask" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
-        </InstallExecuteSequence>
-
-        <Component Id="RegisterTypes" Directory="TARGETDIR" Guid="76707452-ee26-4f9a-9650-2cf2c70a6448">
+        <!-- The fork has no signed background update service. -->
+        <Component Id="RegisterTypes" Directory="TARGETDIR" Guid="3eb2978a-9e00-4a7b-b43f-d19502d8fa85">
             <!-- In order to work with Default Programs -->
             <?define CapabilitiesKey="SOFTWARE\$(var.ShortProdName)\Capabilities"?>
             <RegistryKey Root="$(var.RegistryRoot)" Key="$(var.CapabilitiesKey)">
@@ -113,22 +80,22 @@
 
                 <!-- File associations -->
                 <RegistryKey Key="FileAssociations">
-                    <RegistryValue Name=".mscz" Value="MuseScore.mscz.$(var.ProgIdSuffix)" Type="string" />
-                    <RegistryValue Name=".mscx" Value="MuseScore.mscx.$(var.ProgIdSuffix)" Type="string" />
-                    <RegistryValue Name=".mscs" Value="MuseScore.mscs.$(var.ProgIdSuffix)" Type="string" />
-                    <RegistryValue Name=".mscz~" Value="MuseScore.mscz.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name=".mscz" Value="MuseScoreFermata.mscz.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name=".mscx" Value="MuseScoreFermata.mscx.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name=".mscs" Value="MuseScoreFermata.mscs.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name=".mscz~" Value="MuseScoreFermata.mscz~.$(var.ProgIdSuffix)" Type="string" />
                     <!-- TODO: Add other file types here too? -->
                 </RegistryKey>
 
                 <!-- MIME associations -->
                 <RegistryKey Key="MIMEAssociations">
-                    <RegistryValue Name="application/x-musescore" Value="MuseScore.mscz.$(var.ProgIdSuffix)" Type="string" />
-                    <RegistryValue Name="application/x-musescore+xml" Value="MuseScore.mscx.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name="application/x-musescore" Value="MuseScoreFermata.mscz.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name="application/x-musescore+xml" Value="MuseScoreFermata.mscx.$(var.ProgIdSuffix)" Type="string" />
                 </RegistryKey>
 
                 <!-- URL associations -->
                 <RegistryKey Key="UrlAssociations">
-                    <RegistryValue Name="musescore" Value="MuseScore.Url.musescore.$(var.ProgIdSuffix)" Type="string" />
+                    <RegistryValue Name="musescore" Value="MuseScoreFermata.Url.musescore.$(var.ProgIdSuffix)" Type="string" />
                 </RegistryKey>
 
                 <!-- Open verb (TODO: this entry does not seem to be mentioned anywhere in the documentation, so does it make sense?) -->
@@ -185,87 +152,40 @@
             <!-- Register ProgIDs -->
             <!-- Instead of using WiX's/MSI's ProgId functionality, we use the registry directly for more control -->
             <!-- MSCZ -->
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz.$(var.ProgIdSuffix)">
+            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScoreFermata.mscz.$(var.ProgIdSuffix)">
                 <RegistryValue Value="MuseScore File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
-            <?ifndef MUSE_APP_IS_PRERELEASE?>
-            <RegistryValue Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz\CurVer" Value="MuseScore.mscz.$(var.ProgIdSuffix)" Type="string" />
-            <?endif?>
-
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\.mscz">
-                <?ifndef MUSE_APP_IS_PRERELEASE?>
-                <RegistryValue Value="MuseScore.mscz.$(var.ProgIdSuffix)" Type="string" />
-                <?endif?>
-                <RegistryValue Name="Content Type" Value="application/x-musescore" Type="string" />
-            </RegistryKey>
 
             <!-- MSCX -->
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscx.$(var.ProgIdSuffix)">
+            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScoreFermata.mscx.$(var.ProgIdSuffix)">
                 <RegistryValue Value="MuseScore Uncompressed File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),2" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
-            <?ifndef MUSE_APP_IS_PRERELEASE?>
-            <RegistryValue Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscx\CurVer" Value="MuseScore.mscx.$(var.ProgIdSuffix)" Type="string" />
-            <?endif?>
-
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\.mscx">
-                <?ifndef MUSE_APP_IS_PRERELEASE?>
-                <RegistryValue Value="MuseScore.mscx.$(var.ProgIdSuffix)" Type="string" />
-                <?endif?>
-                <RegistryValue Name="Content Type" Value="application/x-musescore+xml" Type="string" />
-            </RegistryKey>
 
             <!-- MSCS -->
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscs.$(var.ProgIdSuffix)">
+            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScoreFermata.mscs.$(var.ProgIdSuffix)">
                 <RegistryValue Value="MuseScore Uncompressed File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
-            <?ifndef MUSE_APP_IS_PRERELEASE?>
-            <RegistryValue Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscs\CurVer" Value="MuseScore.mscs.$(var.ProgIdSuffix)" Type="string" />
-            <?endif?>
-
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\.mscs">
-                <?ifndef MUSE_APP_IS_PRERELEASE?>
-                <RegistryValue Value="MuseScore.mscs.$(var.ProgIdSuffix)" Type="string" />
-                <?endif?>
-                <RegistryValue Name="Content Type" Value="application/x-musescore+xml" Type="string" />
-            </RegistryKey>
 
             <!-- MSCZ~ -->
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz~.$(var.ProgIdSuffix)">
+            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScoreFermata.mscz~.$(var.ProgIdSuffix)">
                 <RegistryValue Value="MuseScore Backup File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
-            <?ifndef MUSE_APP_IS_PRERELEASE?>
-            <RegistryValue Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz~\CurVer" Value="MuseScore.mscz~.$(var.ProgIdSuffix)" Type="string" />
-            <?endif?>
-
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\.mscz~">
-                <?ifndef MUSE_APP_IS_PRERELEASE?>
-                <RegistryValue Value="MuseScore.mscz~.$(var.ProgIdSuffix)" Type="string" />
-                <?endif?>
-                <RegistryValue Name="Content Type" Value="application/x-musescore+xml" Type="string" />
-            </RegistryKey>
 
             <!-- musescore URL scheme -->
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.Url.musescore.$(var.ProgIdSuffix)">
+            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScoreFermata.Url.musescore.$(var.ProgIdSuffix)">
                 <RegistryValue Value="MuseScore URL" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
-            <?ifndef MUSE_APP_IS_PRERELEASE?>
-            <RegistryValue Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.Url.musescore\CurVer" Value="MuseScore.Url.musescore.$(var.ProgIdSuffix)" Type="string" />
-            <?endif?>
 
-            <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\musescore">
-                <RegistryValue Name="URL Protocol" Value="" Type="string" />
-                <RegistryValue Value="URL:MuseScore URL" Type="string" />
-            </RegistryKey>
         </Component>
 
         <FeatureRef Id="ProductFeature">

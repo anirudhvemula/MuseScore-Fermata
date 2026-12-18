@@ -62,6 +62,13 @@ public:
     virtual muse::ValCh<ZoomType> zoomType() const = 0;
     virtual void setZoomType(ZoomType type) = 0;
 
+    void cancelInstrumentFit()
+    {
+        if (isInstrumentFit(zoomType().val)) {
+            setZoomType(ZoomType::Percentage);
+        }
+    }
+
     virtual ViewMode viewMode() const = 0;
     virtual void setViewMode(const ViewMode& mode) = 0;
 

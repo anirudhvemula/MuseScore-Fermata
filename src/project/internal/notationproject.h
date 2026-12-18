@@ -92,6 +92,8 @@ public:
     void markAsNewlyCreated() override;
 
     bool isImported() const override;
+    bool needsFormatUpgrade() const override { return m_needsFormatUpgrade; }
+    void requireFormatUpgrade() override { m_needsFormatUpgrade = true; }
 
     void markAsUnsaved() override;
 
@@ -155,6 +157,7 @@ private:
 
     bool m_isNewlyCreated = false; /// true if the file has never been saved yet
     bool m_isImported = false;
+    bool m_needsFormatUpgrade = false;
     bool m_isNeedSave = false;
     bool m_needAutoSave = false;
     bool m_hasNonUndoStackChanges = false;

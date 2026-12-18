@@ -58,6 +58,7 @@ public:
 
     virtual muse::audio::secs_t playbackPosition() const = 0;
     virtual muse::async::Channel<muse::audio::secs_t> playbackPositionChanged() const = 0;
+    virtual muse::async::Channel<muse::audio::secs_t> playbackSeeked() const { return {}; }
 };
 
 class IPlaybackController : public IPlaybackState
@@ -126,6 +127,7 @@ public:
 
         std::optional<muse::mpe::duration_t> duration; // no duration -> use default
         bool flushSound = true;
+        bool explicitAudition = false;
     };
 
     virtual void playElements(const std::vector<const engraving::EngravingItem*>& elements,

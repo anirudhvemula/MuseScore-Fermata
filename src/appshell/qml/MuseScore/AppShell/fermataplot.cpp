@@ -46,8 +46,8 @@ void FermataPlot::setModel(FermataViewModel* model)
     }
     m_model = model;
     if (m_model) {
-        connect(m_model, &FermataViewModel::frameChanged, this, [this]() { update(); });
-        connect(m_model, &FermataViewModel::settingsChanged, this, [this]() { update(); });
+        connect(m_model, &FermataViewModel::frameChanged, this, [this]() { if (isVisible()) { update(); } });
+        connect(m_model, &FermataViewModel::settingsChanged, this, [this]() { if (isVisible()) { update(); } });
     }
     emit modelChanged();
     update();
@@ -181,7 +181,9 @@ void FermataPlot::paintWave(QPainter* p)
     if (plot.width() < 8 || plot.height() < 8) {
         return;
     }
-    const int ms = m_model->setting("waveMs").toInt();
+    const auto& analysis = m_model->analysis();
+    const double ms = analysis.sampleRate > 0 ? 1000.0 * analysis.wave.size() / analysis.sampleRate
+                                              : m_model->setting("waveMs").toDouble();
     const double gain = m_model->setting("gain").toDouble();
     p->setPen(QPen(GRID, 1));
     for (int i = 0; i <= 5; ++i) {
@@ -202,7 +204,7 @@ void FermataPlot::paintWave(QPainter* p)
         p->drawText(QRectF(0, y - 7, 29, 14), Qt::AlignRight | Qt::AlignVCenter, QString::number(1 - i));
     }
     p->drawText(QRectF(plot.left(), plot.bottom() + 3, plot.width(), 18), Qt::AlignRight,
-                QString::number(ms) + " ms");
+                QString::number(ms, 'g', 4) + " ms");
     const auto& wave = m_model->analysis().wave;
     if (wave.empty()) {
         return;
@@ -288,7 +290,7 @@ void FermataPlot::paintSpectrum(QPainter* p)
                 const double hz = log ? minHz * std::pow(maxHz / minHz, t) : maxHz * t;
                 const double nextT = std::min(1.0, double(i + 1) / pixels);
                 const double nextHz = log ? minHz * std::pow(maxHz / minHz, nextT) : maxHz * nextT;
-                const size_t first = std::min(bins.size() - 1, size_t(hz * a.fftSize / a.sampleRate));
+                const size_t first = std::clamp(size_t(hz * a.fftSize / a.sampleRate), size_t(1), bins.size() - 1);
                 const size_t last = std::min(bins.size() - 1, std::max(first, size_t(nextHz * a.fftSize / a.sampleRate)));
                 const float db = *std::max_element(bins.begin() + first, bins.begin() + last + 1);
                 const QPointF pt(plot.left() + t * plot.width(), yAt(db));
@@ -334,7 +336,7 @@ void FermataPlot::paintSpectrum(QPainter* p)
             static const char* names[] = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
             const int pc = (midi % 12 + 12) % 12;
             readout = tr("f₀ = %1 Hz   %2%3").arg(a.fundamental, 0, 'f', 2)
-                      .arg(names[pc]).arg(midi / 12 - 1);
+                      .arg(names[pc]).arg(int(std::floor(midi / 12.0)) - 1);
         }
         font.setPixelSize(13);
         p->setFont(font);

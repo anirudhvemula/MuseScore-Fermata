@@ -3,8 +3,8 @@
 echo "Package"
 trap 'echo Package failed; exit 1' ERR
 
-APP_NAME="MuseScore Studio"
-VOL_NAME="MuseScore-Studio"
+APP_NAME="MuseScore Fermata"
+VOL_NAME="MuseScore-Fermata"
 DO_SIGN=false
 # Matched against the common names of the identities in the keychain.
 SIGN_IDENTITY="Developer ID Application: MuseScore"

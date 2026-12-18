@@ -68,8 +68,8 @@ struct FullScreenCommand {
 
 struct AboutMuseScoreCommand {
     cprop_decl id = Command("command://app/about-musescore");
-    cprop_decl title = MnemonicString("action", "&About MuseScore Studio…");
-    cprop_decl description = TranslatableString("action", "About MuseScore Studio");
+    cprop_decl title = MnemonicString("action", "&About MuseScore Fermata…");
+    cprop_decl description = TranslatableString("action", "About MuseScore Fermata");
     cprop_decl availabilities = Availability::Internal;
 };
 

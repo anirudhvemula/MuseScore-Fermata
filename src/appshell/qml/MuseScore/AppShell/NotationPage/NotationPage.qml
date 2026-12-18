@@ -49,6 +49,14 @@ DockPage {
 
     property NotationPageModel pageModel: NotationPageModel {}
 
+    // Dock panels and the central workspace have separate component scopes.
+    property int scoreLayout: 0
+    readonly property FermataViewModel fermataModel: FermataViewModel {
+        id: fermata
+        codeVisible: enabled && root.scoreLayout !== 0
+        Component.onCompleted: init()
+    }
+
     property NavigationSection noteInputKeyNavSec: NavigationSection {
         name: "NoteInputSection"
         order: 2
@@ -259,6 +267,7 @@ DockPage {
     panels: [
         DockPanel {
             id: palettesPanel
+            visible: !root.fermataModel.enabled
 
             objectName: root.pageModel.palettesPanelName()
             title: qsTrc("appshell", "Palettes")
@@ -288,6 +297,7 @@ DockPage {
 
         DockPanel {
             id: layoutPanel
+            visible: !root.fermataModel.enabled
 
             objectName: root.pageModel.layoutPanelName()
             title: qsTrc("appshell", "Layout")
@@ -317,6 +327,7 @@ DockPage {
 
         DockPanel {
             id: propertiesPanel
+            visible: !root.fermataModel.enabled
 
             objectName: root.pageModel.propertiesPanelName()
             title: qsTrc("appshell", "Properties")
@@ -573,10 +584,49 @@ DockPage {
 
     central: Item {
         id: workspace
+        NavigationPanel {
+            id: workspaceNavigation
+            name: "Fermata workspace"
+            section: root.keynavTopPanelSec
+            order: 100
+            direction: NavigationPanel.Horizontal
+            enabled: fermata.enabled && workspace.visible
+        }
+        readonly property real scoreSplitRatio: workspace.value("scoreSplitRatio")
+        Connections {
+            target: root
+            function onScoreLayoutChanged() { Qt.callLater(workspace.applyFermataLayout) }
+        }
 
-        FermataViewModel {
-            id: fermata
-            Component.onCompleted: init()
+        FourierModel { id: labFourier }
+        readonly property bool showLiveFourier: (wave.visible && wave.page > 0)
+                                                || (spectrum.visible && spectrum.page > 0)
+        onShowLiveFourierChanged: if (showLiveFourier && labFourier && fermata) labFourier.updateLiveFrame(fermata)
+        function applyFermataLayout() {
+            if (!leftColumn || !rightColumn || !scoreArea || !instrument || !wave || !spectrum) return
+            if (!fermata.enabled || columns.resizing || leftColumn.resizing || rightColumn.resizing || scoreArea.resizing) return
+            const columnWidth = Math.max(0, columns.width - (rightColumn.visible ? 4 : 0))
+            const leftHeight = Math.max(0, leftColumn.height - (instrument.visible ? 4 : 0))
+            const rightHeight = Math.max(0, rightColumn.height - (wave.visible && spectrum.visible ? 4 : 0))
+            const scoreWidth = Math.max(0, scoreArea.width - (notationView.visible && codeView.visible ? 4 : 0))
+            leftColumn.SplitView.preferredWidth = columnWidth * (rightColumn.visible ? fermata.horizontal : 1)
+            rightColumn.SplitView.preferredWidth = columnWidth * (1 - fermata.horizontal)
+            scoreArea.SplitView.preferredHeight = leftHeight * (instrument.visible ? fermata.leftVertical : 1)
+            instrument.SplitView.preferredHeight = leftHeight * (1 - fermata.leftVertical)
+            wave.SplitView.preferredHeight = rightHeight * (spectrum.visible ? fermata.rightVertical : 1)
+            spectrum.SplitView.preferredHeight = rightHeight * (1 - fermata.rightVertical)
+            notationView.SplitView.preferredWidth = scoreWidth * (codeView.visible ? scoreSplitRatio : 1)
+            codeView.SplitView.preferredWidth = scoreWidth * (notationView.visible ? 1 - scoreSplitRatio : 1)
+        }
+        Connections {
+            target: fermata
+            function onSettingsChanged() { Qt.callLater(workspace.applyFermataLayout) }
+        }
+        Connections {
+            target: fermata
+            function onLiveFourierFrameUpdated() { if (workspace.showLiveFourier) labFourier.updateLiveFrame(fermata) }
+            function onLiveFourierFrameCleared() { labFourier.clearLiveFrame() }
+            function onFourierFrameCaptured() { labFourier.acceptCapture(fermata) }
         }
 
         function value(name) {
@@ -596,7 +646,24 @@ DockPage {
                 RowLayout {
                     anchors.fill: parent
                     Label { text: qsTr("Fermata View"); leftPadding: 8 }
-                    ToolButton {
+                    Controls.ComboBox {
+                        id: scoreLayoutSelector
+                        Accessible.name: qsTr("Score layout")
+                        NavigationControl {
+                            name: "Score layout"
+                            panel: workspaceNavigation
+                            order: 1
+                            enabled: scoreLayoutSelector.visible && scoreLayoutSelector.enabled
+                            onActiveChanged: if (active) scoreLayoutSelector.forceActiveFocus()
+                            onTriggered: scoreLayoutSelector.popup.open()
+                        }
+                        model: [qsTr("Score"), qsTr("Sonic Pi Code"), qsTr("Score + Code")]
+                        currentIndex: root.scoreLayout
+                        onActivated: root.scoreLayout = currentIndex
+                    }
+                    FlatButton {
+                        navigation.panel: workspaceNavigation
+                        navigation.order: 2
                         text: qsTr("Panels and settings")
                         onClicked: workspaceMenu.open()
                         Controls.Menu {
@@ -622,7 +689,7 @@ DockPage {
                             Controls.MenuSeparator {}
                             Controls.MenuItem {
                                 text: qsTr("Reset layout")
-                                onClicked: fermata.resetLayout()
+                                onClicked: { fermata.resetLayout(); Qt.callLater(workspace.applyFermataLayout) }
                             }
                         }
                     }
@@ -636,8 +703,9 @@ DockPage {
                 Layout.fillHeight: true
                 orientation: Qt.Horizontal
                 handle: Rectangle { implicitWidth: 4; color: "#39434A" }
+                onWidthChanged: Qt.callLater(workspace.applyFermataLayout)
                 onResizingChanged: if (!resizing && fermata.enabled && rightColumn.visible) {
-                    fermata.saveLayout(leftColumn.width / Math.max(1, width), leftColumn.ratio(), rightColumn.ratio())
+                    fermata.saveLayout(leftColumn.width / Math.max(1, width - 4), fermata.leftVertical, fermata.rightVertical)
                 }
 
                 SplitView {
@@ -646,20 +714,31 @@ DockPage {
                     SplitView.fillWidth: true
                     SplitView.fillHeight: true
                     SplitView.minimumWidth: 180
-                    SplitView.preferredWidth: columns.width * fermata.horizontal
+                    onHeightChanged: Qt.callLater(workspace.applyFermataLayout)
                     handle: Rectangle { implicitHeight: 4; color: "#39434A" }
-                    function ratio() { return notationView.height / Math.max(1, height) }
-                    onResizingChanged: if (!resizing && fermata.enabled && instrument.visible) {
+                    function ratio() { return scoreArea.height / Math.max(1, height - 4) }
+                    onResizingChanged: if (!resizing && fermata.enabled && instrument.visible && scoreArea.visible) {
                         fermata.saveLayout(fermata.horizontal, ratio(), fermata.rightVertical)
                     }
 
-                    NotationView {
-                        id: notationView
-                        name: "MainNotationView"
+                    SplitView {
+                        id: scoreArea
+                        orientation: Qt.Horizontal
                         SplitView.fillWidth: true
                         SplitView.fillHeight: true
                         SplitView.minimumHeight: 100
-                        SplitView.preferredHeight: leftColumn.height * fermata.leftVertical
+                        handle: Rectangle { implicitWidth: 4; color: "#39434A" }
+                        onWidthChanged: Qt.callLater(workspace.applyFermataLayout)
+                        onResizingChanged: if (!resizing && notationView.visible && codeView.visible) {
+                            fermata.setSetting("scoreSplitRatio", notationView.width / Math.max(1, width - 4))
+                        }
+                    NotationView {
+                        id: notationView
+                        name: "MainNotationView"
+                        visible: !fermata.enabled || root.scoreLayout !== 1
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
+                        SplitView.minimumWidth: 100
                         isNavigatorVisible: root.pageModel.isNavigatorVisible
                         isBraillePanelVisible: root.pageModel.isBraillePanelVisible
                         isMainView: true
@@ -670,15 +749,26 @@ DockPage {
                         }
                         Component.onDestruction: root.setDefaultNavigationControl(null)
                     }
+                    SonicPiCode {
+                        navigationSection: root.keynavTopPanelSec
+                        id: codeView
+                        visible: fermata.codeVisible
+                        model: fermata
+                        SplitView.fillWidth: true
+                        SplitView.fillHeight: true
+                        SplitView.minimumWidth: 120
+                    }
+                    }
 
                     FermataPanel {
+                        navigationSection: root.keynavTopPanelSec
                         id: instrument
                         visible: fermata.enabled && workspace.value("instrument")
                         model: fermata
+                        fourier: labFourier
                         kind: 0
                         SplitView.fillWidth: true
                         SplitView.minimumHeight: 90
-                        SplitView.preferredHeight: leftColumn.height * (1 - fermata.leftVertical)
                     }
                 }
 
@@ -688,31 +778,33 @@ DockPage {
                     visible: fermata.enabled && (workspace.value("waveform") || workspace.value("spectrum"))
                     SplitView.fillHeight: true
                     SplitView.minimumWidth: 130
-                    SplitView.preferredWidth: columns.width * (1 - fermata.horizontal)
+                    onHeightChanged: Qt.callLater(workspace.applyFermataLayout)
                     handle: Rectangle { implicitHeight: 4; color: "#39434A" }
-                    function ratio() { return wave.height / Math.max(1, height) }
+                    function ratio() { return wave.height / Math.max(1, height - 4) }
                     onResizingChanged: if (!resizing && wave.visible && spectrum.visible) {
                         fermata.saveLayout(fermata.horizontal, fermata.leftVertical, ratio())
                     }
 
                     FermataPanel {
+                        navigationSection: root.keynavTopPanelSec
                         id: wave
                         visible: workspace.value("waveform")
                         model: fermata
+                        fourier: labFourier
                         kind: 1
                         SplitView.fillWidth: true
                         SplitView.minimumHeight: 85
-                        SplitView.preferredHeight: rightColumn.height * fermata.rightVertical
                     }
                     FermataPanel {
+                        navigationSection: root.keynavTopPanelSec
                         id: spectrum
                         visible: workspace.value("spectrum")
                         model: fermata
+                        fourier: labFourier
                         kind: 2
                         SplitView.fillWidth: true
                         SplitView.fillHeight: true
                         SplitView.minimumHeight: 100
-                        SplitView.preferredHeight: rightColumn.height * (1 - fermata.rightVertical)
                     }
                 }
             }

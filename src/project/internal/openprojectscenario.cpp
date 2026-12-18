@@ -366,14 +366,23 @@ Promise<RetVal<INotationProjectPtr> > OpenProjectScenario::loadProject(const mus
             return resolve(RetVal<INotationProjectPtr>(result));
         }
 
+        const bool newProject = projectAutoSaver()->isAutosaveOfNewlyCreatedProject(filePath);
         if (hasUnsavedChanges) {
             //! NOTE: redirect the project to the original file path
             project->setPath(filePath);
-
+            // Autosaves use the running writer's format. Only the original
+            // can tell us if a direct save would upgrade an existing file.
+            if (!newProject && !project->isCloudProject()) {
+                const auto original = mscMetaReader()->readMeta(filePath);
+                if (original.val.mscVersion < 500) {
+                    // Unknown or damaged metadata also warrants Save As.
+                    project->requireFormatUpgrade();
+                }
+            }
             project->markAsUnsaved();
         }
 
-        if (projectAutoSaver()->isAutosaveOfNewlyCreatedProject(filePath)) {
+        if (newProject) {
             project->markAsNewlyCreated();
         }
 

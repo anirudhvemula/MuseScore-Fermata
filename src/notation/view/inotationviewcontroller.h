@@ -40,6 +40,7 @@ public:
     virtual void zoomToPageWidth() = 0;
     virtual void zoomToWholePage() = 0;
     virtual void zoomToTwoPages() = 0;
+    virtual void fitInstruments(bool fitAll) = 0;
     virtual void setZoom(int zoomPercentage) = 0;
 
     virtual void setViewMode(ViewMode viewMode) = 0;

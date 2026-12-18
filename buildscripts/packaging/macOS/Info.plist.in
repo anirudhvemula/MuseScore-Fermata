@@ -558,7 +558,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>org.musescore.musescore.musescoreurl</string>
+			<string>org.musescore.MuseScoreFermata.musescoreurl</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>musescore</string>
@@ -570,8 +570,6 @@
 	<string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
 	<key>CFBundleIconFile</key>
 	<string>${MACOSX_BUNDLE_ICON_FILE}</string>
-	<key>CFBundleIconName</key>
-	<string>${MACOSX_BUNDLE_ICON_NAME}</string>
 	<key>CFBundleIdentifier</key>
 	<string>${MACOSX_BUNDLE_GUI_IDENTIFIER}</string>
 	<key>CFBundleInfoDictionaryVersion</key>

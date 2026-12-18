@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:bal="http://schemas.microsoft.com/wix/BalExtension">
+    <Bundle Name="MuseScore Fermata 5" Version="$(var.Version)"
+            Manufacturer="MuseScore Fermata contributors"
+            IconSourceFile="$(var.Icon)"
+            UpgradeCode="FDB2DF30-4CB5-479C-9833-94BBB1E250E5"
+            Compressed="yes">
+        <BootstrapperApplicationRef Id="WixStandardBootstrapperApplication.RtfLicense">
+            <bal:WixStandardBootstrapperApplication LicenseFile="$(var.License)" SuppressOptionsUI="yes" />
+        </BootstrapperApplicationRef>
+        <Chain>
+            <MsiPackage SourceFile="$(var.Package)" Vital="yes" DisplayInternalUI="no" />
+        </Chain>
+    </Bundle>
+</Wix>

@@ -1,10 +1,15 @@
-cmake_minimum_required(VERSION 3.20)
-project(fermata_analysis_tests LANGUAGES CXX)
-enable_testing()
-add_executable(fermata_analysis_tests
-    audioanalysis_tests.cpp
-    ../audioanalysis.cpp
-    ../../../muse/framework/audio/common/visualizationbuffer.cpp
-)
-target_compile_features(fermata_analysis_tests PRIVATE cxx_std_17)
+# SPDX-License-Identifier: GPL-3.0-only
+if (CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    cmake_minimum_required(VERSION 3.20)
+    project(fermata_tests LANGUAGES CXX)
+    enable_testing()
+    add_subdirectory(.. fermata_core)
+endif()
+
+find_package(Threads REQUIRED)
+add_executable(fermata_analysis_tests audioanalysis_tests.cpp)
+target_link_libraries(fermata_analysis_tests PRIVATE fermata_core Threads::Threads)
 add_test(NAME fermata_analysis_tests COMMAND fermata_analysis_tests)
+add_executable(fermata_lab_tests lab_tests.cpp)
+target_link_libraries(fermata_lab_tests PRIVATE fermata_core)
+add_test(NAME fermata_lab_tests COMMAND fermata_lab_tests)

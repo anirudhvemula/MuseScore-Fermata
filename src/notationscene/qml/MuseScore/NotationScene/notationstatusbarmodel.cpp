@@ -74,6 +74,8 @@ static Command zoomTypeToCommand(ZoomType type)
     case ZoomType::Percentage: return ZOOM_TO_PERCENT_COMMAND;
     case ZoomType::PageWidth: return ZOOM_TO_PAGE_WIDTH_COMMAND;
     case ZoomType::WholePage: return ZOOM_TO_WHOLE_PAGE_COMMAND;
+    case ZoomType::SmartFit: return SMART_FIT_COMMAND;
+    case ZoomType::FitAllInstruments: return FIT_ALL_INSTRUMENTS_COMMAND;
     case ZoomType::TwoPages: return ZOOM_TO_TWO_PAGES_COMMAND;
     }
 
@@ -361,6 +363,8 @@ void NotationStatusBarModel::initAvailableZoomList()
         m_availableZoomList << buildZoomItem(ZoomType::Percentage, zoomPercentageTitle(zoom), zoom);
     }
 
+    m_availableZoomList << buildZoomItem(ZoomType::SmartFit);
+    m_availableZoomList << buildZoomItem(ZoomType::FitAllInstruments);
     m_availableZoomList << buildZoomItem(ZoomType::PageWidth);
     m_availableZoomList << buildZoomItem(ZoomType::WholePage);
     m_availableZoomList << buildZoomItem(ZoomType::TwoPages);

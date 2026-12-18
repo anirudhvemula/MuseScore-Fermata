@@ -4221,6 +4221,8 @@ inline static const muse::rcommand::Command ZOOM_IN_COMMAND("command://notation/
 inline static const muse::rcommand::Command ZOOM_OUT_COMMAND("command://notation/view/zoom-out");
 inline static const muse::rcommand::Command ZOOM_TO_PAGE_WIDTH_COMMAND("command://notation/view/zoom-to-page-width");
 inline static const muse::rcommand::Command ZOOM_TO_WHOLE_PAGE_COMMAND("command://notation/view/zoom-to-whole-page");
+inline static const muse::rcommand::Command SMART_FIT_COMMAND("command://notation/view/smart-fit");
+inline static const muse::rcommand::Command FIT_ALL_INSTRUMENTS_COMMAND("command://notation/view/fit-all-instruments");
 inline static const muse::rcommand::Command ZOOM_TO_TWO_PAGES_COMMAND("command://notation/view/zoom-to-two-pages");
 inline static const muse::rcommand::Command ZOOM_TO_100_COMMAND("command://notation/view/zoom-to-100");
 inline static const muse::rcommand::Command ZOOM_TO_PERCENT_COMMAND("command://notation/view/zoom-to-percent"); // with params
